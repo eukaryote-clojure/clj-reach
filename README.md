@@ -16,7 +16,7 @@ test/shop/cart_test.clj:7  shop.cart-test/total-test  値渡し  (with-redefs: �
 
 - 状態: 試作。作者の Windows 環境でだけ動作を確かめています
 - 紹介記事: <記事のURL>（作った経緯と測定の詳しい話）
-- ライセンス: 未定
+- ライセンス: EPL-2.0 OR GPL-2.0-or-later WITH Classpath-exception-2.0（[ライセンス](#ライセンス)）
 
 ## 目次
 
@@ -29,6 +29,7 @@ test/shop/cart_test.clj:7  shop.cart-test/total-test  値渡し  (with-redefs: �
 - [限界](#限界)
 - [試験](#試験)
 - [意見の窓口](#意見の窓口)
+- [ライセンス](#ライセンス)
 
 ## 何のための道具か
 
@@ -364,7 +365,7 @@ warm: 解析し直したファイル 0 件
 OSS のコミットを題材にしました。呼び出し元を広く直す課題 8 件（本物のコミットから、ほかの名前空間の呼び出し元の変更を戻して作ったもの）と、2026 年 6 月以降にマージされた修正 9 件です。
 
 - 呼び出し元を広く直す課題では、B で 64 回中 58 回、道具が使われました。それでも合格率はほとんど変わりませんでした（差は 1〜2 回で、偶然の範囲）。Sonnet 5.5 は A も B も 16 回中 16 回合格しています
-- Sonnet 5.5 は B が A の 0.84 倍の費用、0.85 倍の API 時間で、時間は題材 16 件中 13 件で短くなりました（p≈0.02）。ただし呼び出し元を広く直す課題 8 件だけで見ると、費用の比は 1.01、API 時間の比は 0.95 で差がありません。モデル 4 つ・比較 3 つ・指標 4 つを見ているので、「短くなる傾向がある」くらいにとどめています
+- Sonnet 5.5 は B が A の 0.84 倍の費用、0.85 倍の API 時間で、時間は題材 16 件中 13 件で短くなりました（p≈0.02）。ただし呼び出し元を広く直す課題 8 件だけで見ると、費用の比は 1.01、API 時間の比は 0.95 で差がありません。残りの 8 件（6 月以降の修正）での得は、道具を使った回が 9 回中 2 回しかないので、道具の効果とは言いにくいものです。モデル 4 つ・比較 3 つ・指標 4 つを見ているので、「短くなる傾向がある」くらいにとどめています
 - Haiku 5.5 は費用が 1.05 倍で、差はありませんでした
 - 6 月以降の修正 9 件は難しく、合格率は全モデルで半分以下でした。道具が使われたのも 28 回中 3 回だけで、ここでは効果を測れていません
 
@@ -382,7 +383,7 @@ Haiku 5.5 が clj-router で調べて JSON で報告し、それを受けて Son
 
 ### 最初に測った自作の 23 問（いちばん弱い証拠）
 
-道具を作りながら、自作の 23 問（呼び出し元を全部挙げる、公開の境界はどこか、変更が及ぶ範囲はどこまでか、など）で 3 周、道具の出力と案内文を直しました。最終版の結果は次のとおりです。満点率は採点で満点だった回の割合です。
+道具を作りながら、自作の問い（呼び出し元を全部挙げる、公開の境界はどこか、変更が及ぶ範囲はどこまでか、など）で 3 周、道具の出力と案内文を直しました。問いは 11 問から始め、最終周で 23 問にしました。最終版での結果は次のとおりです。満点率は採点で満点だった回の割合です。
 
 | モデル | 道具なし: 満点率・費用/回 | 道具あり: 満点率・費用/回 | 費用の比 | 時間の比 |
 |---|---|---|---|---|
@@ -423,6 +424,7 @@ bb test
 ## ファイル構成
 
 ```
+LICENSE                   ライセンスの全文（EPL-2.0 と Exhibit A）
 bb.edn                    bbin の入口（:bbin/bin）と bb test
 deps.edn                  bbin が読む設定（依存なし）
 bin/clj-router.cmd        bbin を使わないときの呼び出し口（Windows）
@@ -456,4 +458,17 @@ test-resources/example/   例題のプロジェクト
 
 ## ライセンス
 
-未定です。
+Copyright © 2026 eukaryote
+
+Leiningen の既定と同じ **EPL-2.0 OR GPL-2.0-or-later WITH Classpath-exception-2.0** です。Eclipse Public License 2.0（EPL-2.0）で使えるほか、EPL-2.0 に書かれた条件を満たすときは、第 2 のライセンスとして GNU General Public License 第 2 版以降（GNU Classpath Exception つき）でも使えます。全文は [LICENSE](LICENSE) にあります。Eclipse Foundation が公開している EPL-2.0 の本文に、GPL を第 2 のライセンスとして認める Exhibit A の記載を書き入れたもので、`lein new` が作る LICENSE と同じ内容です。
+
+> This program and the accompanying materials are made available under the
+> terms of the Eclipse Public License 2.0 which is available at
+> https://www.eclipse.org/legal/epl-2.0.
+>
+> This Source Code may also be made available under the following Secondary
+> Licenses when the conditions for such availability set forth in the Eclipse
+> Public License, v. 2.0 are satisfied: GNU General Public License as published by
+> the Free Software Foundation, either version 2 of the License, or (at your
+> option) any later version, with the GNU Classpath Exception which is available
+> at https://www.gnu.org/software/classpath/license.html.

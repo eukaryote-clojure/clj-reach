@@ -1,3 +1,4 @@
+;; clj-router — ライセンス: EPL-2.0 OR GPL-2.0-or-later WITH Classpath-exception-2.0（LICENSE を参照）
 ;; bbin（と tools.deps）がこのリポジトリを依存として読むための設定。
 ;; 本体は babashka に入っているライブラリ（babashka.process・cheshire・rewrite-clj）だけを使うので、依存は無い。
 {:paths ["src"]}
