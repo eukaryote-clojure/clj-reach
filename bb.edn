@@ -1,0 +1,10 @@
+{:paths ["src"]
+
+ ;; bbin で入れたときのコマンド名と入口（`bbin install .` や `bbin install io.github.<owner>/clj-router`）
+ :bbin/bin {clj-router {:main-opts ["-m" "clj-router.main"]}}
+
+ :tasks
+ {test {:doc "試験を走らせる（例題のプロジェクトに clj-router をかけ、出力を確かめる）"
+        :extra-paths ["test"]
+        :requires ([clj-router.test-runner :as runner])
+        :task (runner/run-all)}}}

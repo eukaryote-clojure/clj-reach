@@ -1,0 +1,6 @@
+# babashka・tools.deps・clj-kondo が作る作業用のフォルダ
+.cpcache/
+.clj-kondo/.cache/
+.lsp/
+# 見張り（lein/clj_router_watch.clj）がプロジェクトに書くログ
+.clj-router/

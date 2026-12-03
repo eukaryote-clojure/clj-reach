@@ -1,0 +1,4 @@
+# Windows の呼び出し口は CRLF のまま、ほかは LF にそろえる
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
