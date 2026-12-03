@@ -1,4 +1,4 @@
-(ns clj-router.util
+(ns clj-reach.util
   "いくつもの名前空間で使う小さな関数。表示用のパスの整形や、var の名前の組み立てなど。"
   (:require [clojure.string :as str]))
 

@@ -1,9 +1,11 @@
-# clj-router
+# clj-reach
 
 AI エージェントが Bash から呼んで、Clojure のコードの参照をたどるためのコマンドです。「この関数はどこから呼ばれているか」「この変更はどこまで及ぶか」を、clj-kondo の解析結果から var 単位で返します。
 
+名前の reach は「変更がどこまで届くか（reachability）」から取りました。LaToza と Myers が 2010 年の論文「Developers ask reachability questions」で、開発者がコードについて立てる問いを呼んだのと同じ言葉です。
+
 ```
-$ clj-router callers shop.price/tax
+$ clj-reach callers shop.price/tax
 == shop.price/tax  参照 6 行（src 5・test 1）
 src/shop/cart.clj:3  shop.cart (トップレベル)  値渡し  [clj のみ]  | [shop.price :refer [tax]]))
 src/shop/cart.clj:6  shop.cart/total  2 個で呼ぶ  [clj のみ]  | (->> items (map #(price/tax (:price %) 0.1)) (reduce +)))
@@ -35,9 +37,9 @@ test/shop/cart_test.clj:7  shop.cart-test/total-test  値渡し  (with-redefs: �
 
 AI エージェントに Clojure のコードを直させると、「引数を増やしたので呼び出し元も直しました」と報告してきます。その報告に直し漏れがないかを、人が確かめるのは大変です。エージェント自身に、取り違えの少ない方法で参照を調べさせるために作りました。
 
-grep でも参照は探せますが、取り違えが起きます。`grep tax` では、別の名前空間にある同名の `tax`、コメントや文字列の中の `tax` が混ざり、`:refer` した短い名前や別名（`price/tax`）の扱いもエージェントの読み方しだいです。clj-router は clj-kondo の解析を使うので、次のものを取り違えません。
+grep でも参照は探せますが、取り違えが起きます。`grep tax` では、別の名前空間にある同名の `tax`、コメントや文字列の中の `tax` が混ざり、`:refer` した短い名前や別名（`price/tax`）の扱いもエージェントの読み方しだいです。clj-reach は clj-kondo の解析を使うので、次のものを取り違えません。
 
-| 取り違えやすいもの | clj-router の扱い |
+| 取り違えやすいもの | clj-reach の扱い |
 |---|---|
 | 別名（`[shop.price :as price]` の `price/tax`） | 同じ var の参照として拾う |
 | `:refer` した名前（`tax`） | 同じ var の参照として拾う |
@@ -52,7 +54,7 @@ grep でも参照は探せますが、取り違えが起きます。`grep tax` �
 ## 仕組み
 
 ```
-  clj-router callers shop.price/tax
+  clj-reach callers shop.price/tax
         │
         ▼
   src・test のソースファイルを列挙
@@ -68,9 +70,9 @@ grep でも参照は探せますが、取り違えが起きます。`grep tax` �
   var の定義・参照（どの関数の中か・引数の数・言語）と、comment・with-redefs の範囲から出力を作る
 ```
 
-- **解析は clj-kondo に任せています。** clj-kondo の analysis（`:var-definitions`・`:var-usages`・`:namespace-definitions`）から、定義と参照を引きます。clj-router 自身は構文を解釈しません。例外は印の範囲（`(comment ...)` と `with-redefs` の位置）で、rewrite-clj で原文を読んで調べます
-- **キャッシュ:** 解析結果はソースファイル 1 つごとに一時フォルダ（`%TEMP%\clj-router-cache-v1` など）へ JSON で置きます。変わったファイルだけを解析し直すので、1 ファイルを編集した直後の callers も速く返ります。全体をまとめた JSON も置き、何も変わっていなければそれ 1 つを読みます
-- **nREPL での温め（任意）:** `lein repl` の起動時に裏で `clj-router warm` を走らせ、REPL が動いている間は src と test の変更を見張って温め直す仕組みを付けています（[nREPL の起動時に温める](#nrepl-の起動時に温める任意)）。無くても結果は同じで、最初の 1 回が遅くなるだけです
+- **解析は clj-kondo に任せています。** clj-kondo の analysis（`:var-definitions`・`:var-usages`・`:namespace-definitions`）から、定義と参照を引きます。clj-reach 自身は構文を解釈しません。例外は印の範囲（`(comment ...)` と `with-redefs` の位置）で、rewrite-clj で原文を読んで調べます
+- **キャッシュ:** 解析結果はソースファイル 1 つごとに一時フォルダ（`%TEMP%\clj-reach-cache-v1` など）へ JSON で置きます。変わったファイルだけを解析し直すので、1 ファイルを編集した直後の callers も速く返ります。全体をまとめた JSON も置き、何も変わっていなければそれ 1 つを読みます
+- **nREPL での温め（任意）:** `lein repl` の起動時に裏で `clj-reach warm` を走らせ、REPL が動いている間は src と test の変更を見張って温め直す仕組みを付けています（[nREPL の起動時に温める](#nrepl-の起動時に温める任意)）。無くても結果は同じで、最初の 1 回が遅くなるだけです
 - **実装:** babashka（bb）のスクリプトです。bb に入っているライブラリ（babashka.process・cheshire・rewrite-clj）だけを使うので、追加の依存はありません
 
 ## 入れ方
@@ -90,34 +92,34 @@ Windows では、どれも [scoop](https://scoop.sh/) で入れられます（`s
 リポジトリを手元に置いてから、そのフォルダで `bbin install .` を実行します。
 
 ```
-git clone <リポジトリのURL> clj-router
-cd clj-router
+git clone https://github.com/eukaryote-clojure/clj-reach clj-reach
+cd clj-reach
 bbin install .
 ```
 
-bbin のフォルダ（`bbin bin` で表示される場所。PATH に入れておく）に `clj-router` と、Windows では `clj-router.bat` が作られます。cmd・PowerShell・Git Bash のどれからでも `clj-router` で呼べます（作者の Windows 11 で 3 つとも確かめました）。
+bbin のフォルダ（`bbin bin` で表示される場所。PATH に入れておく）に `clj-reach` と、Windows では `clj-reach.bat` が作られます。cmd・PowerShell・Git Bash のどれからでも `clj-reach` で呼べます（作者の Windows 11 で 3 つとも確かめました）。
 
-リポジトリを置かずに `bbin install io.github.<owner>/clj-router` で入れる方法も、bbin の仕組みでは使えるはずですが、公開前のため**まだ確かめていません**。
+リポジトリを置かずに `bbin install io.github.eukaryote-clojure/clj-reach` で入れる方法も、bbin の仕組みでは使えるはずですが、公開前のため**まだ確かめていません**。
 
 ### bbin を使わずに入れる
 
 リポジトリの `bin` フォルダを PATH に入れます。
 
-- Windows: `bin\clj-router.cmd` が呼ばれます（cmd・PowerShell）
-- Mac・Linux・Git Bash: `bin/clj-router`（sh のスクリプト）が呼ばれます
+- Windows: `bin\clj-reach.cmd` が呼ばれます（cmd・PowerShell）
+- Mac・Linux・Git Bash: `bin/clj-reach`（sh のスクリプト）が呼ばれます
 
-どちらも、中身は `bb -cp <リポジトリ>/src -m clj-router.main ...` を呼ぶだけです。
+どちらも、中身は `bb -cp <リポジトリ>/src -m clj-reach.main ...` を呼ぶだけです。
 
 ### Mac・Linux（未確認）
 
 作者は Mac・Linux を持っていないので、**動作は確かめていません**。コードは Windows 専用の機能を使っていないので動く見込みですが【推定】、試した方は結果を教えてください。確かめ方は次のとおりです。
 
 ```
-git clone <リポジトリのURL> clj-router
-cd clj-router
+git clone https://github.com/eukaryote-clojure/clj-reach clj-reach
+cd clj-reach
 bb test                     # 試験（16 件）。最後に「0 failures, 0 errors.」と出れば通過
 cd test-resources/example
-../../bin/clj-router callers shop.price/tax   # 上の出力例と同じ 6 行が出るか
+../../bin/clj-reach callers shop.price/tax   # 上の出力例と同じ 6 行が出るか
 ```
 
 ### 入ったことを確かめる
@@ -126,7 +128,7 @@ cd test-resources/example
 
 ```
 cd test-resources/example
-clj-router callers shop.price/tax
+clj-reach callers shop.price/tax
 ```
 
 ### nREPL の起動時に温める（任意）
@@ -134,12 +136,12 @@ clj-router callers shop.price/tax
 `lein repl` を使っているなら、起動と同時にキャッシュを温め、REPL が動いている間は src と test の変更を見張って温め直せます。`~/.lein/profiles.clj` の `:user` に次を足します（パスはリポジトリを置いた場所に変える）。
 
 ```clojure
-{:user {:injections [(let [f (java.io.File. "C:/path/to/clj-router/lein/clj_router_watch.clj")]
+{:user {:injections [(let [f (java.io.File. "C:/path/to/clj-reach/lein/clj_reach_watch.clj")]
                        (when (.exists f) (load-file (.getPath f))))]}}
 ```
 
 - 読み込みはすぐ終わり、REPL の起動を待たせません。見張りはデーモンのスレッドなので、REPL を止めれば止まります
-- 失敗しても REPL には影響しません。理由はプロジェクトの `.clj-router/watch.log` に書きます。このフォルダは `.gitignore` に足してください
+- 失敗しても REPL には影響しません。理由はプロジェクトの `.clj-reach/watch.log` に書きます。このフォルダは `.gitignore` に足してください
 - 作者の Windows で、例題の写しに対して「起動時に温める」「ファイルを書き換えると温め直す」の 2 点を確かめました。deps.edn（Clojure CLI）の REPL 用の仕組みはまだありません
 
 ### 設定
@@ -150,7 +152,7 @@ clj-router callers shop.price/tax
 | `--all` | なし | callees で clojure.core も出す。path では最短以外の経路も出す |
 | `--depth N` | なし | callers・callees を N 段までたどる |
 | `--to <名前>` | なし | path の「変更する側」 |
-| 環境変数 `CLJ_ROUTER_CACHE_DIR` | OS の一時フォルダ | キャッシュの置き場所。この下に `clj-router-cache-v1` を作る |
+| 環境変数 `CLJ_REACH_CACHE_DIR` | OS の一時フォルダ | キャッシュの置き場所。この下に `clj-reach-cache-v1` を作る |
 | `.clj-kondo/config.edn` | なし | プロジェクトの clj-kondo の設定はそのまま効く（マクロの扱いなど）。変えるとキャッシュを作り直す |
 
 ## サブコマンド
@@ -171,14 +173,14 @@ clj-router callers shop.price/tax
 共通の決まり:
 
 - 名前は `ns/name` でも `name` だけでもよく、何個でも 1 回に並べられます。`name` だけなら同名の var を全部対象にします
-- `?` `!` `->` を含む名前は引用符で囲みます（`clj-router callers "my.app/str->int"`）。囲まないとシェルが `>` をリダイレクトと読み、作業フォルダにファイルができます。名前が `-` で終わって見つからないときは、その注意を出します
+- `?` `!` `->` を含む名前は引用符で囲みます（`clj-reach callers "my.app/str->int"`）。囲まないとシェルが `>` をリダイレクトと読み、作業フォルダにファイルができます。名前が `-` で終わって見つからないときは、その注意を出します
 - 見つからないときは部分一致の候補（最大 5 件）を出し、終了コード 1 で終わります
 - 構文の誤りで解析できないファイルがあると、「注意: 解析できないファイル」と出します。そのファイルの定義と参照は結果に入っていません
 
 ### callers
 
 ```
-$ clj-router callers shop.price/tax
+$ clj-reach callers shop.price/tax
 == shop.price/tax  参照 6 行（src 5・test 1）
 src/shop/cart.clj:3  shop.cart (トップレベル)  値渡し  [clj のみ]  | [shop.price :refer [tax]]))
 src/shop/cart.clj:6  shop.cart/total  2 個で呼ぶ  [clj のみ]  | (->> items (map #(price/tax (:price %) 0.1)) (reduce +)))
@@ -208,7 +210,7 @@ test/shop/cart_test.clj:7  shop.cart-test/total-test  値渡し  (with-redefs: �
 `--depth` を付けると、呼び出し元を段ごとにたどります。
 
 ```
-$ clj-router callers shop.price/tax --depth 3
+$ clj-reach callers shop.price/tax --depth 3
 == 呼び出し元を 3 段まで: shop.price/tax
 1 段目（4）
   shop.cart-test/total-test  <- shop.price/tax  test/shop/cart_test.clj:7
@@ -218,18 +220,18 @@ $ clj-router callers shop.price/tax --depth 3
 2 段目（1）
   shop.checkout/checkout  <- shop.cart/total  src/shop/checkout.clj:9
 3 段目（0）
-除いた参照: comment の中 1・トップレベル 1（参照の行は `clj-router callers <名前>` で見る）
+除いた参照: comment の中 1・トップレベル 1（参照の行は `clj-reach callers <名前>` で見る）
 ```
 
 ### callees
 
 ```
-$ clj-router callees shop.checkout/checkout
+$ clj-reach callees shop.checkout/checkout
 ;; shop.checkout/checkout  (src/shop/checkout.clj:6-10)
   shop.cart/total  (2 回、初出 9 行)
   shop.report/summary  (1 回、初出 10 行)
 
-$ clj-router callees shop.checkout/checkout --depth 3
+$ clj-reach callees shop.checkout/checkout --depth 3
 == 参照先を 3 段まで: shop.checkout/checkout
 1 段目（2）
   shop.cart/total [defn]  <- shop.checkout/checkout
@@ -247,7 +249,7 @@ $ clj-router callees shop.checkout/checkout --depth 3
 変更する var を `--to` に置き、影響を調べたい相手（関数か名前空間）を並べます。向きを逆に書いても、自動で判定して出力に書きます。
 
 ```
-$ clj-router path shop.checkout shop.report/summary --to shop.price/tax
+$ clj-reach path shop.checkout shop.report/summary --to shop.price/tax
 ;; 辺 A→B は「A の本体に B の var 参照がある」（src だけ。test・comment の中・自己参照は除く）。向きは自動で判定
 == shop.checkout（名前空間のどれかの関数） は shop.price/tax の変更の影響を受ける（shop.checkout が shop.price/tax を参照する）
   最短 2 辺・1 本
@@ -264,7 +266,7 @@ $ clj-router path shop.checkout shop.report/summary --to shop.price/tax
 名前空間の定義ごとに、参照している行の数を分けて数えます。自＝定義した名前空間の中、組＝一緒に指定したほかの名前空間、外＝それ以外の src、test＝test の下です。
 
 ```
-$ clj-router uses shop.price shop.cart
+$ clj-reach uses shop.price shop.cart
 ;; 参照の行数。自＝定義した ns の中の src／組＝指定したほかの ns の src／外＝それ以外の src／test＝test の下。comment の中と自己再帰は数えない（値渡し・let 束縛は数える）
 == 関数（defn・defn-）
 shop.cart  (src/shop/cart.clj)
@@ -283,7 +285,7 @@ shop.price  (src/shop/price.clj)
 grep で見つけた行が、どの関数の中にあり、近くでどの var を参照しているかを返します（前後 2 行）。
 
 ```
-$ clj-router at src/shop/cart.clj:9 src/shop/cart.clj:4
+$ clj-reach at src/shop/cart.clj:9 src/shop/cart.clj:4
 src/shop/cart.clj:9  shop.cart/total-with-fee [defn] (8-10)  近くの参照: 9 shop.price/tax
 src/shop/cart.clj:4  (どの定義の中でもない)  近くの参照: 3 shop.price/tax, 6 shop.price/tax
 ```
@@ -293,7 +295,7 @@ src/shop/cart.clj:4  (どの定義の中でもない)  近くの参照: 3 shop.p
 定義のフォームを原文のまま、そのファイルの `(ns ...)` を添えて出します。`name` だけなら同名の定義を全部出します。
 
 ```
-$ clj-router def shop.price/tax
+$ clj-reach def shop.price/tax
 ;; ns: src/shop/price.clj:1-1
 (ns shop.price)
 
@@ -309,7 +311,7 @@ $ clj-router def shop.price/tax
 名前空間（またはファイル）の関数の一覧を、引数・種類・docstring の 1 行目つきで出します。引数を省くと全部の名前空間です。
 
 ```
-$ clj-router outline shop.report
+$ clj-reach outline shop.report
 shop.report  (src/shop/report.clj)  -- 同名の var の例。shop.price/tax とは別の tax を定義して使う（callers shop.price/tax には出ない）。
   tax [amount rate]  [defn]  -- 報告用の税額（税込みではなく税の部分だけ）を返す。
   summary [amount]  [defn]  -- 合計と税額の説明の文字列を返す。文字列の中の tax も var の参照ではない。
@@ -320,18 +322,18 @@ shop.report  (src/shop/report.clj)  -- 同名の var の例。shop.price/tax と
 結果は出さず、変わったファイルだけを解析し直してキャッシュを作ります。動いている間にほかのファイルが変わっても拾えるよう、変わったものが無くなるまで最大 3 回くり返します。編集後のフックや nREPL の見張りから裏で呼ぶ用です。解析できないファイルがあると「warm: 失敗」と出し、終了コード 1 で終わります。
 
 ```
-$ clj-router warm
+$ clj-reach warm
 warm: 解析し直したファイル 6 件
 warm: 解析し直したファイル 0 件
 ```
 
 ## AI エージェントに渡す案内文
 
-道具を入れただけでは、エージェントはまず grep で探しはじめます。エージェントが読む指示書（Claude Code の `CLAUDE.md`、Codex の `AGENTS.md` など）に、使い方と決まりを書いた案内文を貼ってください。測定で使った文を clj-router 用に直したものを [docs/agent-guide.md](docs/agent-guide.md) に置いています。
+道具を入れただけでは、エージェントはまず grep で探しはじめます。エージェントが読む指示書（Claude Code の `CLAUDE.md`、Codex の `AGENTS.md` など）に、使い方と決まりを書いた案内文を貼ってください。測定で使った文を clj-reach 用に直したものを [docs/agent-guide.md](docs/agent-guide.md) に置いています。
 
 ## 測ったこと
 
-測定は、この道具が `clj-map` という名前だったころに、作者が Claude Code（`claude -p`）で行いました。「調べる課題」「直す課題」「分担」で使った版は、今の clj-router と中身が同じです（名前と表示の一部を変え、ファイルを分けただけ。例題で全サブコマンドを動かし、出力が名前の違いを除いて一致することを確かめました）。「自作の 23 問」は、それより前の版で測っています。
+測定は、この道具が `clj-map` という名前だったころに、作者が Claude Code（`claude -p`）で行いました。「調べる課題」「直す課題」「分担」で使った版は、今の clj-reach と中身が同じです（名前と表示の一部を変え、ファイルを分けただけ。例題で全サブコマンドを動かし、出力が名前の違いを除いて一致することを確かめました）。「自作の 23 問」は、それより前の版で測っています。
 
 - **費用の数字はすべて、サブスクリプションで使った分を API 料金に換算した試算です。** 請求された額ではありません
 - 条件は 3 つです。A＝道具なし・案内文なし、B＝道具あり・案内文あり、C＝案内文だけ（道具は使えない）。C は、差が道具によるのか案内文によるのかを分けるために置きました
@@ -371,7 +373,7 @@ OSS のコミットを題材にしました。呼び出し元を広く直す課�
 
 ### 分担: Haiku 5.5 が調べ、Sonnet 5.5 が直す
 
-Haiku 5.5 が clj-router で調べて JSON で報告し、それを受けて Sonnet 5.5 が直す分担を、直す課題 17 件で 2 回ずつ試しました。
+Haiku 5.5 が clj-reach で調べて JSON で報告し、それを受けて Sonnet 5.5 が直す分担を、直す課題 17 件で 2 回ずつ試しました。
 
 | パターン | 合格 | 費用/回 |
 |---|---|---|
@@ -417,7 +419,7 @@ Haiku 5.5 が clj-router で調べて JSON で報告し、それを受けて Son
 bb test
 ```
 
-例題のプロジェクト（`test-resources/example`）に clj-router を別のプロセスとしてかけ、各サブコマンドの出力を確かめます（16 件・74 項目。作者の Windows で約 10 秒）。別名・`:refer`・同名の var・`let` 束縛・`with-redefs`・`comment` の中・`.cljc` の `#?(:cljs ...)` を取り違えないこと、ファイルの書き換えがキャッシュに反映されること、構文の誤りを黙って無視しないことを含みます。冒頭の出力例は、この試験で一字一句を突き合わせています。
+例題のプロジェクト（`test-resources/example`）に clj-reach を別のプロセスとしてかけ、各サブコマンドの出力を確かめます（16 件・74 項目。作者の Windows で約 10 秒）。別名・`:refer`・同名の var・`let` 束縛・`with-redefs`・`comment` の中・`.cljc` の `#?(:cljs ...)` を取り違えないこと、ファイルの書き換えがキャッシュに反映されること、構文の誤りを黙って無視しないことを含みます。冒頭の出力例は、この試験で一字一句を突き合わせています。
 
 試験は OS の一時フォルダに例題の写しとキャッシュを作ります（後片付けは OS の一時フォルダの掃除に任せています）。
 
@@ -427,9 +429,9 @@ bb test
 LICENSE                   ライセンスの全文（EPL-2.0 と Exhibit A）
 bb.edn                    bbin の入口（:bbin/bin）と bb test
 deps.edn                  bbin が読む設定（依存なし）
-bin/clj-router.cmd        bbin を使わないときの呼び出し口（Windows）
-bin/clj-router            同（Mac・Linux・Git Bash）
-src/clj_router/
+bin/clj-reach.cmd         bbin を使わないときの呼び出し口（Windows）
+bin/clj-reach             同（Mac・Linux・Git Bash）
+src/clj_reach/
   main.clj                入口・引数・warm
   analysis.clj            clj-kondo の実行と解析結果の収集
   cache.clj               キャッシュ（ファイルごと・まとめ）
@@ -439,7 +441,7 @@ src/clj_router/
   cmd/callers.clj         callers
   cmd/path.clj            path
   cmd/inspect.clj         def・outline・at・uses・callees
-lein/clj_router_watch.clj nREPL の起動時に温める見張り
+lein/clj_reach_watch.clj  nREPL の起動時に温める見張り
 docs/agent-guide.md       AI エージェントに渡す案内文の例
 test/                     試験
 test-resources/example/   例題のプロジェクト

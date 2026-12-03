@@ -1,4 +1,4 @@
-(ns clj-router.cache
+(ns clj-reach.cache
   "解析結果のキャッシュ（一時フォルダに置く JSON）。
 
    解析結果は「ソースファイル 1 つにつき 3 つの JSON」で置く。
@@ -22,14 +22,14 @@
 
 (def ^:private cache-dir-env
   "キャッシュの置き場所を変える環境変数の名前。"
-  "CLJ_ROUTER_CACHE_DIR")
+  "CLJ_REACH_CACHE_DIR")
 
 (defn cache-dir
-  "キャッシュを置くフォルダ。環境変数 CLJ_ROUTER_CACHE_DIR があればその下、無ければ一時フォルダの下。
-   形式の版ごとにフォルダを分ける（版の違う clj-router を同時に使っても、互いのキャッシュを壊さない）。"
+  "キャッシュを置くフォルダ。環境変数 CLJ_REACH_CACHE_DIR があればその下、無ければ一時フォルダの下。
+   形式の版ごとにフォルダを分ける（版の違う clj-reach を同時に使っても、互いのキャッシュを壊さない）。"
   ^java.io.File []
   (let [base (or (not-empty (System/getenv cache-dir-env)) (System/getProperty "java.io.tmpdir"))]
-    (io/file base (str "clj-router-cache-v" cache-version))))
+    (io/file base (str "clj-reach-cache-v" cache-version))))
 
 (def ^:private config-stamp
   "プロジェクトの .clj-kondo/config.edn の更新時刻。設定が変わったらキャッシュを使わない。1 回の実行で 1 度だけ調べる。"

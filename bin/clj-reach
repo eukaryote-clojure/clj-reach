@@ -1,0 +1,4 @@
+#!/bin/sh
+# clj-reach を bbin を使わずに動かすための呼び出し口（Mac・Linux・Git Bash 向け）。
+# このフォルダ（bin）を PATH に入れて使う。
+exec bb -cp "$(dirname "$0")/../src" -m clj-reach.main "$@"

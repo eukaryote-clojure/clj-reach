@@ -1,14 +1,14 @@
-(ns clj-router.main
-  "clj-router の入口。引数を読み、解析してサブコマンドに渡す。
+(ns clj-reach.main
+  "clj-reach の入口。引数を読み、解析してサブコマンドに渡す。
 
-   clj-router は Clojure のコードの var の定義と参照を、clj-kondo の analysis から引くコマンド。
+   clj-reach は Clojure のコードの var の定義と参照を、clj-kondo の analysis から引くコマンド。
    AI エージェントが Bash から呼んで、呼び出し元・参照先・参照の鎖をたどるために作った。"
-  (:require [clj-router.analysis :as analysis]
-            [clj-router.cache :as cache]
-            [clj-router.cmd.callers :as callers]
-            [clj-router.cmd.inspect :as inspect]
-            [clj-router.cmd.path :as path]
-            [clj-router.names :as names]
+  (:require [clj-reach.analysis :as analysis]
+            [clj-reach.cache :as cache]
+            [clj-reach.cmd.callers :as callers]
+            [clj-reach.cmd.inspect :as inspect]
+            [clj-reach.cmd.path :as path]
+            [clj-reach.names :as names]
             [clojure.java.io :as io]
             [clojure.string :as str]))
 
@@ -30,7 +30,7 @@
       :else (recur (rest as) (update acc :rest conj (unquote-arg (first as)))))))
 
 (def ^:private usage
-  (str "使い方: clj-router <サブコマンド> [引数] [--path <dir>[,<dir>]] [--all] [--depth N]\n"
+  (str "使い方: clj-reach <サブコマンド> [引数] [--path <dir>[,<dir>]] [--all] [--depth N]\n"
        "  def <名前>...              定義のフォームだけを出す（ns/name でも name でもよい。(ns ...) も添える）\n"
        "  callers <名前>...          その var を参照している行の一覧（引数の数・印・原文つき）\n"
        "  callers <名前>... --depth N  呼び出し元を N 段まで、段ごとの関数名で\n"
@@ -78,7 +78,7 @@
   [cmd target]
   (when (and (string? target) (str/ends-with? target "-"))
     (binding [*out* *err*]
-      (println (str "注意: `->` を含む名前は引用符で囲んでください（例: clj-router " cmd " \"my.app/str->int\"）。"
+      (println (str "注意: `->` を含む名前は引用符で囲んでください（例: clj-reach " cmd " \"my.app/str->int\"）。"
                     "囲まないと `>` がリダイレクトになり、作業フォルダに `>` の後ろの名前のファイルができている可能性があります。"
                     "できていたら確かめて消してください。")))))
 
@@ -93,7 +93,7 @@
                 cands)]
     (println (str "見つかりません: " (or target "(対象の名前空間)") "（解析対象: " (str/join ", " paths) "）"))
     (names/print-suggestions cands)
-    (println "次の手: 名前の綴りを確かめる / ns/name の形で指定する / `clj-router outline` で名前を探す / --path で対象を広げる")
+    (println "次の手: 名前の綴りを確かめる / ns/name の形で指定する / `clj-reach outline` で名前を探す / --path で対象を広げる")
     (print-redirect-warning cmd target)))
 
 ;; ---- warm
@@ -183,10 +183,10 @@
       (do (println usage) (if cmd 1 0))
 
       (and (needs-target cmd) (empty? targets))
-      (do (println (str "名前を指定してください。例: clj-router " cmd " my-fn")) 1)
+      (do (println (str "名前を指定してください。例: clj-reach " cmd " my-fn")) 1)
 
       (and (= "path" cmd) (str/blank? (:to opts)))
-      (do (println "参照される側を --to で指定してください。例: clj-router path shop.checkout --to shop.price/tax") 1)
+      (do (println "参照される側を --to で指定してください。例: clj-reach path shop.checkout --to shop.price/tax") 1)
 
       (empty? paths)
       (do (println "解析対象がありません: カレントに src も test もありません。--path <dir> で指定してください。") 1)

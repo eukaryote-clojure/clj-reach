@@ -1,8 +1,8 @@
-(ns clj-router.cmd.inspect
+(ns clj-reach.cmd.inspect
   "def・outline・at・uses・callees の各サブコマンド。どれも、見つからなければ nil、出せたら真を返す。"
-  (:require [clj-router.names :as names]
-            [clj-router.source :as source]
-            [clj-router.util :as u]
+  (:require [clj-reach.names :as names]
+            [clj-reach.source :as source]
+            [clj-reach.util :as u]
             [clojure.string :as str]))
 
 ;; ---- def

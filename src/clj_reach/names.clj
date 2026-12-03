@@ -1,6 +1,6 @@
-(ns clj-router.names
+(ns clj-reach.names
   "利用者が渡した名前（ns/name や name、名前空間名）を定義に結びつける。見つからないときの候補も出す。"
-  (:require [clj-router.util :as u]
+  (:require [clj-reach.util :as u]
             [clojure.string :as str]))
 
 (defn split-name

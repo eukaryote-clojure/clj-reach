@@ -1,8 +1,8 @@
-(ns clj-router.cmd.path
+(ns clj-reach.cmd.path
   "path サブコマンド: 変更する var から、調べたい関数・名前空間までの参照の鎖（src だけ）。"
-  (:require [clj-router.names :as names]
-            [clj-router.source :as source]
-            [clj-router.util :as u]
+  (:require [clj-reach.names :as names]
+            [clj-reach.source :as source]
+            [clj-reach.util :as u]
             [clojure.string :as str]))
 
 (def ^:private max-paths

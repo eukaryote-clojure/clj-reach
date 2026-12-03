@@ -1,11 +1,11 @@
-;; clj-router — ライセンス: EPL-2.0 OR GPL-2.0-or-later WITH Classpath-exception-2.0（LICENSE を参照）
+;; clj-reach — ライセンス: EPL-2.0 OR GPL-2.0-or-later WITH Classpath-exception-2.0（LICENSE を参照）
 {:paths ["src"]
 
- ;; bbin で入れたときのコマンド名と入口（`bbin install .` や `bbin install io.github.<owner>/clj-router`）
- :bbin/bin {clj-router {:main-opts ["-m" "clj-router.main"]}}
+ ;; bbin で入れたときのコマンド名と入口（`bbin install .` や `bbin install io.github.eukaryote-clojure/clj-reach`）
+ :bbin/bin {clj-reach {:main-opts ["-m" "clj-reach.main"]}}
 
  :tasks
- {test {:doc "試験を走らせる（例題のプロジェクトに clj-router をかけ、出力を確かめる）"
+ {test {:doc "試験を走らせる（例題のプロジェクトに clj-reach をかけ、出力を確かめる）"
         :extra-paths ["test"]
-        :requires ([clj-router.test-runner :as runner])
+        :requires ([clj-reach.test-runner :as runner])
         :task (runner/run-all)}}}

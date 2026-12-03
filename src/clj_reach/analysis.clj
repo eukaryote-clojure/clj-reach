@@ -1,11 +1,11 @@
-(ns clj-router.analysis
+(ns clj-reach.analysis
   "clj-kondo の analysis を走らせ、var の定義・参照・名前空間を集める。
-   変わったファイルだけを解析し直し（clj-router.cache）、多いときは clj-kondo を並列に走らせる。"
+   変わったファイルだけを解析し直し（clj-reach.cache）、多いときは clj-kondo を並列に走らせる。"
   (:require [babashka.process :as p]
             [cheshire.core :as json]
-            [clj-router.cache :as cache]
-            [clj-router.source :as source]
-            [clj-router.util :as u]
+            [clj-reach.cache :as cache]
+            [clj-reach.source :as source]
+            [clj-reach.util :as u]
             [clojure.java.io :as io]
             [clojure.string :as str]))
 

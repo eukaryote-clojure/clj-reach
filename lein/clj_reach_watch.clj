@@ -1,17 +1,17 @@
-;; clj-router のキャッシュを、nREPL（lein repl）の起動と一緒に温め、REPL が動いている間は src・test の変更を
+;; clj-reach のキャッシュを、nREPL（lein repl）の起動と一緒に温め、REPL が動いている間は src・test の変更を
 ;; 見張って温め直す。Leiningen の :injections から load-file で読み込む（~/.lein/profiles.clj の :user か、project.clj）。
-;;   :injections [(let [f (java.io.File. "<このリポジトリを置いた場所>/lein/clj_router_watch.clj")]
+;;   :injections [(let [f (java.io.File. "<このリポジトリを置いた場所>/lein/clj_reach_watch.clj")]
 ;;                  (when (.exists f) (load-file (.getPath f))))]
 ;; - 読み込みはすぐ終わる（スレッドを起こすだけ）。REPL の起動を待たせない。
-;; - 起動時に 1 回 `clj-router warm` を裏で走らせる。そのあと WatchService で src・test を見張り、
+;; - 起動時に 1 回 `clj-reach warm` を裏で走らせる。そのあと WatchService で src・test を見張り、
 ;;   .clj・.cljc・.cljs・.edn・.bb が変わったら、変更が 1 秒止むのを待って（最長 5 秒）まとめて warm する。
 ;;   git の切り替えやエディタでの編集でも、キャッシュが古いまま残らない。
 ;; - スレッドはデーモンなので、REPL（JVM）を止めると見張りも止まる。
 ;; - bb が無い・warm が失敗した・見張りを始められない、のどれでも REPL には影響しない（例外はすべてここで止め、
-;;   理由をプロジェクトの .clj-router/watch.log に 1 行書く）。温められなくても、clj-router は呼ばれたときに
+;;   理由をプロジェクトの .clj-reach/watch.log に 1 行書く）。温められなくても、clj-reach は呼ばれたときに
 ;;   変わったファイルを解析し直すので、結果は正しい（そのぶん遅くなるだけ）。
-;; - clj-router の本体は、このファイルの 1 つ上のフォルダの src を使う（bb -cp <リポジトリ>/src -m clj-router.main）。
-(ns clj-router-watch
+;; - clj-reach の本体は、このファイルの 1 つ上のフォルダの src を使う（bb -cp <リポジトリ>/src -m clj-reach.main）。
+(ns clj-reach-watch
   (:require [clojure.java.io :as io]
             [clojure.string :as str])
   (:import (java.nio.file FileSystems Path StandardWatchEventKinds WatchService Files LinkOption)
@@ -30,7 +30,7 @@
   5000)
 
 (def ^:private src-dir
-  "clj-router の本体の src フォルダ（load-file のときの *file* から決める）。"
+  "clj-reach の本体の src フォルダ（load-file のときの *file* から決める）。"
   (some-> *file* io/file .getAbsoluteFile .getParentFile .getParentFile (io/file "src") str))
 
 (def ^:private root
@@ -42,25 +42,25 @@
   (atom {:running false :pending false :watcher nil}))
 
 (defn- log!
-  "理由を .clj-router/watch.log に 1 行書く。書けなくても黙って続ける。"
+  "理由を .clj-reach/watch.log に 1 行書く。書けなくても黙って続ける。"
   [& parts]
   (try
-    (let [f (io/file root ".clj-router" "watch.log")]
+    (let [f (io/file root ".clj-reach" "watch.log")]
       (io/make-parents f)
       (spit f (str (java.time.LocalDateTime/now) " " (str/join " " parts) "\n") :append true))
     (catch Throwable _ nil)))
 
 (defn- run-warm!
-  "clj-router warm を走らせて終わるのを待つ（このスレッドの中だけで待つ）。出力は捨てる。"
+  "clj-reach warm を走らせて終わるのを待つ（このスレッドの中だけで待つ）。出力は捨てる。"
   []
   (try
-    (let [pb (doto (ProcessBuilder. ^java.util.List ["bb" "-cp" src-dir "-m" "clj-router.main" "warm"])
+    (let [pb (doto (ProcessBuilder. ^java.util.List ["bb" "-cp" src-dir "-m" "clj-reach.main" "warm"])
                (.directory root)
                (.redirectErrorStream true)
                (.redirectOutput java.lang.ProcessBuilder$Redirect/DISCARD))
           code (.waitFor (.start pb))]
       (when-not (zero? code)
-        (log! "warm が失敗（終了コード" code "）。clj-router を直接呼ぶと理由が出る（構文の誤りなど）")))
+        (log! "warm が失敗（終了コード" code "）。clj-reach を直接呼ぶと理由が出る（構文の誤りなど）")))
     (catch Throwable e (log! "warm を起動できない:" (.getMessage e)))))
 
 (defn- daemon!
@@ -83,7 +83,7 @@
           (if (:running @state)
             (do (swap! state assoc :pending true) false)
             (do (swap! state assoc :running true) true)))
-    (daemon! "clj-router-warm"
+    (daemon! "clj-reach-warm"
              #(try (loop [] (run-warm!) (when (next-run?) (recur)))
                    (catch Throwable e (swap! state assoc :running false) (log! "warm のスレッドが止まった:" (.getMessage e)))))))
 
@@ -147,7 +147,7 @@
         (let [ws (.newWatchService (FileSystems/getDefault))]
           (swap! state assoc :watcher ws)
           (doseq [d dirs] (register-tree! ws d))
-          (daemon! "clj-router-watch" #(watch-loop! ws)))))
+          (daemon! "clj-reach-watch" #(watch-loop! ws)))))
     (catch Throwable e (log! "見張りを始められない:" (.getMessage e)))))
 
 (defn stop!

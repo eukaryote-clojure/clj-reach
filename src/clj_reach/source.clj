@@ -1,4 +1,4 @@
-(ns clj-router.source
+(ns clj-reach.source
   "ソースの原文を読む関数と、参照に付ける印（comment の中・with-redefs・片方の言語だけ）。
    印の範囲（form-spans）は解析のときに 1 回だけ調べ、キャッシュに入れる。"
   (:require [clojure.java.io :as io]

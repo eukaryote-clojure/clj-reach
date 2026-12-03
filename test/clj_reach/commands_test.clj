@@ -1,6 +1,6 @@
-(ns clj-router.commands-test
+(ns clj-reach.commands-test
   "callers 以外のサブコマンド（callees・uses・path・at・def・outline）と、使い方の表示の試験。"
-  (:require [clj-router.test-helper :as h]
+  (:require [clj-reach.test-helper :as h]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]))
 
@@ -69,7 +69,7 @@
   (testing "引数なしは使い方を出して 0、知らないサブコマンドは 1"
     (let [{:keys [out exit]} (h/run-example)]
       (is (= 0 exit))
-      (is (str/starts-with? out "使い方: clj-router <サブコマンド>")))
+      (is (str/starts-with? out "使い方: clj-reach <サブコマンド>")))
     (is (= 1 (:exit (h/run-example "bogus")))))
   (testing "名前の要るサブコマンドで名前が無いときは 1"
     (is (= 1 (:exit (h/run-example "callers")))))

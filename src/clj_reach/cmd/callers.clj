@@ -1,8 +1,8 @@
-(ns clj-router.cmd.callers
+(ns clj-reach.cmd.callers
   "callers サブコマンド: var の参照箇所の一覧（--depth なら呼び出し元を段ごとに）。"
-  (:require [clj-router.names :as names]
-            [clj-router.source :as source]
-            [clj-router.util :as u]
+  (:require [clj-reach.names :as names]
+            [clj-reach.source :as source]
+            [clj-reach.util :as u]
             [clojure.string :as str]))
 
 (def ^:private max-line-chars
@@ -133,5 +133,5 @@
             (recur (inc level) (set (map key nexts)) (into seen (map key nexts))
                    (+ n-comment (count cm)) (+ n-top (count top))))
           (println (str "除いた参照: comment の中 " n-comment "・トップレベル " n-top
-                        "（参照の行は `clj-router callers <名前>` で見る）"))))
+                        "（参照の行は `clj-reach callers <名前>` で見る）"))))
       true)))

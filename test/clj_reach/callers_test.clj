@@ -1,6 +1,6 @@
-(ns clj-router.callers-test
+(ns clj-reach.callers-test
   "callers の試験。別名・:refer・let 束縛・with-redefs・comment の中・同名の var を取り違えないことを確かめる。"
-  (:require [clj-router.test-helper :as h]
+  (:require [clj-reach.test-helper :as h]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]))
 

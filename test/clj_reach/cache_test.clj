@@ -1,7 +1,7 @@
-(ns clj-router.cache-test
+(ns clj-reach.cache-test
   "キャッシュと warm の試験。例題を一時フォルダに写し、ファイルを書き換えて結果が追いつくかを見る。"
   (:require [babashka.fs :as fs]
-            [clj-router.test-helper :as h]
+            [clj-reach.test-helper :as h]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]))
 

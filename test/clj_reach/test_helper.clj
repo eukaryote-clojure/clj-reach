@@ -1,5 +1,5 @@
-(ns clj-router.test-helper
-  "試験の下ごしらえ。clj-router を別のプロセスとして例題のフォルダで動かし、出力を受け取る。
+(ns clj-reach.test-helper
+  "試験の下ごしらえ。clj-reach を別のプロセスとして例題のフォルダで動かし、出力を受け取る。
    本物の入口（-main）を通すため、プロセスを分けている（-main は System/exit を呼ぶので同じプロセスでは呼べない）。"
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
@@ -15,28 +15,28 @@
 
 (def cache-dir
   "試験だけで使うキャッシュの置き場所。走らせるたびに空から始める（初回の解析も試すため）。"
-  (delay (str (fs/create-temp-dir {:prefix "clj-router-test-cache"}))))
+  (delay (str (fs/create-temp-dir {:prefix "clj-reach-test-cache"}))))
 
 (defn run-in
-  "dir で clj-router を args で動かし、{:out 標準出力 :err 標準エラー :exit 終了コード} を返す。
+  "dir で clj-reach を args で動かし、{:out 標準出力 :err 標準エラー :exit 終了コード} を返す。
    改行は \\n にそろえる（Windows では \\r\\n で出るため）。"
   [dir & args]
   (let [res (apply p/shell {:dir dir :out :string :err :string :continue true
-                            :extra-env {"CLJ_ROUTER_CACHE_DIR" @cache-dir}}
-                   "bb" "-cp" (str (fs/path repo-root "src")) "-m" "clj-router.main" args)]
+                            :extra-env {"CLJ_REACH_CACHE_DIR" @cache-dir}}
+                   "bb" "-cp" (str (fs/path repo-root "src")) "-m" "clj-reach.main" args)]
     {:out (str/replace (:out res) "\r\n" "\n")
      :err (str/replace (:err res) "\r\n" "\n")
      :exit (:exit res)}))
 
 (defn run-example
-  "例題のプロジェクトで clj-router を動かす。"
+  "例題のプロジェクトで clj-reach を動かす。"
   [& args]
   (apply run-in example-dir args))
 
 (defn copy-example
   "例題を一時フォルダに写し、そのパスを返す（ファイルを書き換える試験用）。"
   []
-  (let [dir (fs/create-temp-dir {:prefix "clj-router-example"})]
+  (let [dir (fs/create-temp-dir {:prefix "clj-reach-example"})]
     (fs/copy-tree example-dir dir)
     (str dir)))
 

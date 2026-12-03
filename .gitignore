@@ -2,5 +2,5 @@
 .cpcache/
 .clj-kondo/.cache/
 .lsp/
-# 見張り（lein/clj_router_watch.clj）がプロジェクトに書くログ
-.clj-router/
+# 見張り（lein/clj_reach_watch.clj）がプロジェクトに書くログ
+.clj-reach/
