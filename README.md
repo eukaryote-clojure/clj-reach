@@ -99,7 +99,7 @@ bbin install .
 
 bbin のフォルダ（`bbin bin` で表示される場所。PATH に入れておく）に `clj-reach` と、Windows では `clj-reach.bat` が作られます。cmd・PowerShell・Git Bash のどれからでも `clj-reach` で呼べます（作者の Windows 11 で 3 つとも確かめました）。
 
-### bbin で git から入れる（公開後。未確認）
+### bbin で git から入れる
 
 リポジトリを置かずに、GitHub から直接入れることもできます。bbin が git から取ってきて、`bb.edn` の `:bbin/bin` に書いた入口（`clj-reach`）を作ります。
 
@@ -160,9 +160,9 @@ JVM の Clojure（`deps.edn`）では、bb に入っている 3 つのライブ�
 
 どちらも、中身は `bb -cp <リポジトリ>/src -m clj-reach.main ...` を呼ぶだけです。
 
-### Mac・Linux（未確認）
+### Mac・Linux
 
-作者は Mac・Linux を持っていないので、**動作は確かめていません**。コードは Windows 専用の機能を使っていないので動く見込みですが【推定】、試した方は結果を教えてください。確かめ方は次のとおりです。
+作者は Mac・Linux を持っていません。GitHub Actions の macos-latest・ubuntu-latest では `bb test` と clj-kondo の lint が通っています（2026-12-04）。手元のエージェントからの使い勝手は確かめていないので、試した方は結果を教えてください。確かめ方は次のとおりです。
 
 ```
 git clone https://github.com/eukaryote-clojure/clj-reach clj-reach
@@ -581,7 +581,7 @@ impls・kw・class を別のサブコマンドにしただけでは、エージ�
 - 参照の解決は clj-kondo に頼っています。clj-kondo が解決できないマクロ（設定の無い独自マクロなど）の中の参照は、欠けることがあります。プロジェクトの `.clj-kondo/config.edn` はそのまま効きます
 - `:refer :all` や `use` で取り込んだ名前は、取り込み元の定義が変わったときにキャッシュが古くなることがあります
 - path は src の中だけをたどります（test と `(comment ...)` の中は除きます）
-- **動作を確かめたのは作者の Windows 11 だけです。** Mac・Linux は未確認です（[確かめ方](#maclinux未確認)）
+- **手で動作を確かめたのは作者の Windows 11 だけです。** Mac・Linux は GitHub Actions で試験が通ることだけを確かめています（[確かめ方](#maclinux)）
 - nREPL での温めは Leiningen 用だけです
 
 ## 試験
@@ -594,7 +594,7 @@ bb test
 
 試験は OS の一時フォルダに例題の写しとキャッシュを作ります（後片付けは OS の一時フォルダの掃除に任せています）。
 
-`.github/workflows/test.yml` は、同じ `bb test` と clj-kondo の lint を Mac・Linux・Windows で走らせます。GitHub に公開したあとに動くもので、作者の手元で回したのは Windows だけです。
+`.github/workflows/test.yml` は、同じ `bb test` と clj-kondo の lint を Mac・Linux・Windows で走らせます（公開後の初回 2026-12-04 は 3 つとも通過）。
 
 ほかに、次の 2 つを手で確かめました（2026-12-04、作者の Windows 11）。
 
@@ -607,7 +607,7 @@ bb test
 LICENSE                   ライセンスの全文（EPL-2.0 と Exhibit A）
 bb.edn                    bbin の入口（:bbin/bin）と bb test
 deps.edn                  bbin・tools.deps が読む設定（依存なし）
-.github/workflows/test.yml  Mac・Linux・Windows で bb test（公開後に動く）
+.github/workflows/test.yml  Mac・Linux・Windows で bb test
 bin/clj-reach.cmd         bbin を使わないときの呼び出し口（Windows）
 bin/clj-reach             同（Mac・Linux・Git Bash）
 src/clj_reach/
