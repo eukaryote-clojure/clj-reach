@@ -1,10 +1,11 @@
 (ns clj-reach.cache
   "解析結果のキャッシュ（一時フォルダに置く JSON）。
 
-   解析結果は「ソースファイル 1 つにつき 3 つの JSON」で置く。
+   解析結果は「ソースファイル 1 つにつき 4 つの JSON」で置く。
      *.def.json  定義と名前空間（def / outline が読む。小さい）
      *.use.json  clojure.core 以外の参照（callers / callees が読む）
      *.core.json clojure.core の参照（callees --all だけが読む）
+     *.ext.json  protocol の実装・名前空間つきキーワード・Java のクラスの使用（impls / kw / class だけが読む）
    各ファイルに「正規化したパス・更新時刻・大きさ・プロジェクトの設定の更新時刻・clj-kondo の版」を添え、
    変わったファイルだけを解析し直す。clj-kondo は 1 つのファイルの参照を、そのファイル自身の
    ns フォーム（:require の別名・:refer）で解決するので、ほかのファイルが変わっても結果は変わらない。
@@ -18,7 +19,7 @@
 
 (def cache-version
   "キャッシュの形式の版。形式を変えたら上げる。上げると古いキャッシュは使われない。"
-  "1")
+  "2")
 
 (def ^:private cache-dir-env
   "キャッシュの置き場所を変える環境変数の名前。"
@@ -81,8 +82,9 @@
 
 (defn kinds-needed
   "どのキャッシュが要るか。with-usages? が偽なら定義だけ。"
-  [with-usages? with-core?]
-  (cond-> ["def"] with-usages? (conj "use") with-core? (conj "core")))
+  ([with-usages? with-core?] (kinds-needed with-usages? with-core? false))
+  ([with-usages? with-core? with-ext?]
+   (cond-> ["def"] with-usages? (conj "use") with-core? (conj "core") with-ext? (conj "ext"))))
 
 (defn read-kinds
   "stamp のキャッシュを kinds について読み、全部そろえば {kind エントリ} を返す。1 つでも欠ければ nil。"

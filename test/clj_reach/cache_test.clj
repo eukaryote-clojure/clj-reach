@@ -7,10 +7,10 @@
 
 (deftest warm-test
   (let [dir (h/copy-example)]
-    (testing "初回はソース 6 ファイルを解析し、変わったものが無くなるまでくり返す"
+    (testing "初回はソース 9 ファイルを解析し、変わったものが無くなるまでくり返す"
       (let [{:keys [out exit]} (h/run-in dir "warm")]
         (is (= 0 exit))
-        (is (= ["warm: 解析し直したファイル 6 件" "warm: 解析し直したファイル 0 件"] (h/lines out)))))
+        (is (= ["warm: 解析し直したファイル 9 件" "warm: 解析し直したファイル 0 件"] (h/lines out)))))
     (testing "2 回目は解析し直さない"
       (is (= "warm: 解析し直したファイル 0 件\n" (:out (h/run-in dir "warm")))))))
 

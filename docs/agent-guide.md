@@ -18,6 +18,7 @@ clj-reach は、AI エージェント（Claude Code・Codex など）が Bash �
   - `clj-reach uses <ns>...` 名前空間の定義ごとの参照の数（自分の ns・指定したほかの ns・それ以外の src・test）。関数と、関数でない定義は分けて出る。公開の境界、未使用、defn- にできるかはこれ 1 回
   - `clj-reach at <ファイル:行>...` その行を囲む関数と、近くで参照している var（名前空間つき）。Grep で見つけた行が「どの関数の中か」「どの var を書き換えるか」はこれ 1 回
   - `clj-reach def <ns/名前>...` 定義のフォームだけ（そのファイルの `(ns ...)` つき）。`clj-reach outline <ns>` 関数の一覧
+  - `clj-reach impls <ns/名前>...` protocol を実装する型とメソッド、defmulti の defmethod と dispatch 値。`clj-reach kw <:ns/名前>...` 名前空間つきキーワード（spec・re-frame など）の定義と使用箇所。`clj-reach class <クラス>...` Java のクラスの使用箇所
 - clj-reach の決まり
   - Bash は 1 回ごとに数秒かかる。clj-reach を続けて使うときは `;` でつないで 1 回の Bash にまとめる（例 `clj-reach callers a/f; clj-reach def a/f`）
   - 調べるだけの問いでは、callers・uses・path の結果をそのまま答えに使い、同じ名前を Grep で探し直さない。一覧に無い行（束縛した別名を使う行、同名の別の var、docstring やコメントの言及）を足さない。行を読むのは、印と原文と凡例では決められない箇所だけ。結果は静的な参照で分かる範囲で、atom・動的な呼び出し・defmulti・キーワード経由の参照は含まない
@@ -37,5 +38,6 @@ clj-reach は、AI エージェント（Claude Code・Codex など）が Bash �
 - コマンド名を `clj-map` から `clj-reach` にした
 - 置き場所の説明（作者の手元のフォルダ）を外した
 - 引用符の例の名前を、作者のプロジェクトの名前から `my.app/valid?` にした
+- impls・kw・class の 1 行を足した（2026-12-04。eval10 の条件 N は、この 1 行を足し置き場所の記述を外した文で測った。名前は `clj-map`）
 
 最初の「自作の 23 問」では、これより短い前の版（「編集するとき」「解析できないファイル」「小さいモデルに任せるとき」の 3 行や、「結果は静的な参照で分かる範囲」の一文などが無い版）を使いました。

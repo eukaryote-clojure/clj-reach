@@ -1,7 +1,8 @@
 (ns clj-reach.source
   "ソースの原文を読む関数と、参照に付ける印（comment の中・with-redefs・片方の言語だけ）。
-   印の範囲（form-spans）は解析のときに 1 回だけ調べ、キャッシュに入れる。"
-  (:require [clojure.java.io :as io]
+   印の範囲（spans-of）は解析のときに 1 回だけ調べ、キャッシュに入れる。"
+  (:require [clj-reach.util :as u]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [rewrite-clj.node :as node]
             [rewrite-clj.parser :as parser]
@@ -13,6 +14,34 @@
   "ファイルを UTF-8 で読み、行のベクタにする（同じファイルは 1 回だけ読む）。"
   (memoize (fn [filename]
              (vec (str/split-lines (slurp (io/file filename) :encoding "UTF-8"))))))
+
+(def ^:private closing
+  "開き括弧に対応する閉じ括弧。"
+  {\( \) \[ \] \{ \}})
+
+(defn- read-token
+  "文字列 s の先頭の 1 つのフォームの原文（同じ行で閉じる括弧の組か、空白までの語）。読めなければ nil。"
+  [s]
+  (let [s (str/triml s)
+        open (first s)]
+    (if-let [close (closing open)]
+      (loop [i 0, depth 0]
+        (when (< i (count s))
+          (let [c (nth s i)
+                depth (cond (= c open) (inc depth) (= c close) (dec depth) :else depth)]
+            (if (zero? depth) (subs s 0 (inc i)) (recur (inc i) depth)))))
+      (not-empty (re-find #"^[^\s()\[\]{}]+" s)))))
+
+(defn dispatch-text
+  "defmethod の参照 u の dispatch 値を、原文のとおりに返す（::default を ::default のまま）。
+   clj-kondo の :dispatch-val-str は ::default を別の名前空間で解決して出すことがあるため、
+   名前の直後の原文を読む。読めなければ :dispatch-val-str（'x の形に戻したもの）。"
+  [u]
+  (or (try (let [line (get (source-lines (:filename u)) (dec (:row u)) "")
+                 after (subs line (dec (:col u)))]
+             (some-> (re-find #"^\S+\s+(.*)$" after) second read-token))
+           (catch Exception _ nil))
+      (u/dispatch-str u)))
 
 (defn slice-form
   "row〜end-row（1 始まり）の行を原文のまま連結して返す。"
@@ -115,15 +144,21 @@
                (conj acc bv)
                acc)))))
 
-(defn form-spans
-  "ファイルの原文から、印を付ける範囲を調べる。
-   {:comments [[開始行 終了行]...] :redefs [[[開始行 開始列] [終了行 終了列]]...] :redef-vals [[行 列 説明]...]}
-   読み込めないファイルは空を返す。"
+(defn parse-file
+  "ファイルを読んで rewrite-clj の zipper にする。{:text 原文 :zl zipper}。読めなければ nil。
+   解析のときに 1 回だけ読み、印の範囲（spans-of）と protocol を実装する型の名前の両方に使う。"
   [filename]
+  (try (let [text (slurp (io/file filename) :encoding "UTF-8")]
+         {:text text :zl (z/of-string text {:track-position? true})})
+       (catch Exception _ nil)))
+
+(defn spans-of
+  "parse-file の結果から、印を付ける範囲を調べる。
+   {:comments [[開始行 終了行]...] :redefs [[[開始行 開始列] [終了行 終了列]]...] :redef-vals [[行 列 説明]...]}
+   読み込めなかったファイル（nil）は空を返す。"
+  [{:keys [text zl]}]
   (try
-    (let [text (slurp (io/file filename) :encoding "UTF-8")
-          zl (z/of-string text {:track-position? true})
-          redef-vecs (when (str/includes? text "with-redefs") (redef-binding-vecs zl))]
+    (let [redef-vecs (when (str/includes? text "with-redefs") (redef-binding-vecs zl))]
       {:comments (if (str/includes? text "(comment") (top-comment-rows zl) [])
        :redefs (mapv z/position-span redef-vecs)
        :redef-vals (vec (mapcat redef-values redef-vecs))})
@@ -141,7 +176,7 @@
   (boolean (when-let [row (:row u)]
              (some (fn [[r1 r2]] (<= r1 row r2)) (:comments (get spans (:filename u)))))))
 
-(defn- lang-mark
+(defn lang-mark
   "片方の言語だけで読まれる参照なら \"[cljs のみ]\" などを返す（.cljs・.clj のファイル、.cljc の #?(...) の中）。
    両方で読まれるときは nil。"
   [u]

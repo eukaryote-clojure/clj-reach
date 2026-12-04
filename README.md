@@ -70,8 +70,8 @@ grep でも参照は探せますが、取り違えが起きます。`grep tax` �
   var の定義・参照（どの関数の中か・引数の数・言語）と、comment・with-redefs の範囲から出力を作る
 ```
 
-- **解析は clj-kondo に任せています。** clj-kondo の analysis（`:var-definitions`・`:var-usages`・`:namespace-definitions`）から、定義と参照を引きます。clj-reach 自身は構文を解釈しません。例外は印の範囲（`(comment ...)` と `with-redefs` の位置）で、rewrite-clj で原文を読んで調べます
-- **キャッシュ:** 解析結果はソースファイル 1 つごとに一時フォルダ（`%TEMP%\clj-reach-cache-v1` など）へ JSON で置きます。変わったファイルだけを解析し直すので、1 ファイルを編集した直後の callers も速く返ります。全体をまとめた JSON も置き、何も変わっていなければそれ 1 つを読みます
+- **解析は clj-kondo に任せています。** clj-kondo の analysis（`:var-definitions`・`:var-usages`・`:namespace-definitions`）から、定義と参照を引きます。protocol の実装（`:protocol-impls`）・名前空間つきキーワード（`:keywords`）・Java のクラスの使用（`:java-class-usages`）も同じ 1 回の解析で受け取り、impls・kw・class が使います。clj-reach 自身は構文を解釈しません。例外は印の範囲（`(comment ...)` と `with-redefs` の位置）と、protocol を実装する型の名前で、rewrite-clj で原文を読んで調べます
+- **キャッシュ:** 解析結果はソースファイル 1 つごとに一時フォルダ（`%TEMP%\clj-reach-cache-v2` など）へ JSON で置きます。変わったファイルだけを解析し直すので、1 ファイルを編集した直後の callers も速く返ります。全体をまとめた JSON も置き、何も変わっていなければそれ 1 つを読みます。protocol の実装・キーワード・Java のクラスは別の JSON に分けて置き、callers などは読みません（この分で callers が遅くならないように）
 - **nREPL での温め（任意）:** `lein repl` の起動時に裏で `clj-reach warm` を走らせ、REPL が動いている間は src と test の変更を見張って温め直す仕組みを付けています（[nREPL の起動時に温める](#nrepl-の起動時に温める任意)）。無くても結果は同じで、最初の 1 回が遅くなるだけです
 - **実装:** babashka（bb）のスクリプトです。bb に入っているライブラリ（babashka.process・cheshire・rewrite-clj）だけを使うので、追加の依存はありません
 
@@ -99,7 +99,57 @@ bbin install .
 
 bbin のフォルダ（`bbin bin` で表示される場所。PATH に入れておく）に `clj-reach` と、Windows では `clj-reach.bat` が作られます。cmd・PowerShell・Git Bash のどれからでも `clj-reach` で呼べます（作者の Windows 11 で 3 つとも確かめました）。
 
-リポジトリを置かずに `bbin install io.github.eukaryote-clojure/clj-reach` で入れる方法も、bbin の仕組みでは使えるはずですが、公開前のため**まだ確かめていません**。
+### bbin で git から入れる（公開後。未確認）
+
+リポジトリを置かずに、GitHub から直接入れることもできます。bbin が git から取ってきて、`bb.edn` の `:bbin/bin` に書いた入口（`clj-reach`）を作ります。
+
+```
+bbin install io.github.eukaryote-clojure/clj-reach
+# または URL で
+bbin install https://github.com/eukaryote-clojure/clj-reach.git
+# 版を決めて入れるとき
+bbin install io.github.eukaryote-clojure/clj-reach --git/tag vX.Y.Z   # X.Y.Z は公開後に付ける版
+```
+
+- git から入れるときは、bbin が依存の解決（deps.clj）に Java を使う見込みです【推定】
+- 公開前のため**まだ確かめていません**。手元のフォルダからの `bbin install .` は、cmd・PowerShell・Git Bash で確かめています
+
+### deps.edn・bb.edn の git 依存として使う（REPL から関数で呼ぶ）
+
+プログラムや REPL から結果をデータで受け取りたいときは、ライブラリとして読み込み、`clj-reach.api/query` を呼びます。返る地図は、コマンドに `--edn` を付けたときと同じです（[--edn の形](#--edn-の形)）。
+
+babashka のプロジェクト（`bb.edn`）では、依存に足すだけです。
+
+```clojure
+;; bb.edn
+{:deps {io.github.eukaryote-clojure/clj-reach {:git/sha "<コミットの SHA>"}}}
+```
+
+```clojure
+;; bb の REPL（作業フォルダは調べたいプロジェクト）
+(require '[clj-reach.api :as reach])
+(->> (reach/query "callers" "my.app/f") :results first :refs (map (juxt :file :row :arities)))
+```
+
+JVM の Clojure（`deps.edn`）では、bb に入っている 3 つのライブラリも依存に足します（clj-reach の `deps.edn` は bb 用に依存を持たないため）。
+
+```clojure
+;; deps.edn
+{:aliases
+ {:reach {:extra-deps {io.github.eukaryote-clojure/clj-reach {:git/sha "<コミットの SHA>"}
+                       babashka/process {:mvn/version "0.5.22"}
+                       cheshire/cheshire {:mvn/version "5.13.0"}
+                       rewrite-clj/rewrite-clj {:mvn/version "1.1.48"}}}}}
+```
+
+`clojure -M:reach -m clj-reach.main callers my.app/f` でコマンドとしても動きます（JVM の起動のぶん、1 回に数秒かかります）。JVM での動作は、Leiningen で同じ依存を並べて確かめました（下の「試験」）。
+
+どちらの使い方でも、別のプロセスから呼ぶなら依存は要りません。`clj-reach ... --edn` の出力を `clojure.edn/read-string` で読めば同じ地図になります。
+
+```clojure
+(require '[babashka.process :as p] '[clojure.edn :as edn])
+(edn/read-string (:out (p/shell {:out :string} "clj-reach" "callers" "my.app/f" "--edn")))
+```
 
 ### bbin を使わずに入れる
 
@@ -117,7 +167,7 @@ bbin のフォルダ（`bbin bin` で表示される場所。PATH に入れて�
 ```
 git clone https://github.com/eukaryote-clojure/clj-reach clj-reach
 cd clj-reach
-bb test                     # 試験（16 件）。最後に「0 failures, 0 errors.」と出れば通過
+bb test                     # 試験（25 件）。最後に「0 failures, 0 errors.」と出れば通過
 cd test-resources/example
 ../../bin/clj-reach callers shop.price/tax   # 上の出力例と同じ 6 行が出るか
 ```
@@ -152,12 +202,13 @@ clj-reach callers shop.price/tax
 | `--all` | なし | callees で clojure.core も出す。path では最短以外の経路も出す |
 | `--depth N` | なし | callers・callees を N 段までたどる |
 | `--to <名前>` | なし | path の「変更する側」 |
-| 環境変数 `CLJ_REACH_CACHE_DIR` | OS の一時フォルダ | キャッシュの置き場所。この下に `clj-reach-cache-v1` を作る |
+| `--edn`（`--format edn` も同じ） | なし | 文章の代わりに EDN の地図を 1 つ出す（[--edn の形](#--edn-の形)） |
+| 環境変数 `CLJ_REACH_CACHE_DIR` | OS の一時フォルダ | キャッシュの置き場所。この下に `clj-reach-cache-v2` を作る |
 | `.clj-kondo/config.edn` | なし | プロジェクトの clj-kondo の設定はそのまま効く（マクロの扱いなど）。変えるとキャッシュを作り直す |
 
 ## サブコマンド
 
-出力例は、すべて例題のプロジェクト（`test-resources/example`）で実際に動かしたものです。例題は架空の小さな店のコードで、`shop.price/tax` を 5 通り（別名・`:refer`・`let` 束縛・`with-redefs`・`comment` の中）で参照し、同名の `shop.report/tax` も置いてあります。
+出力例は、すべて例題のプロジェクト（`test-resources/example`）で実際に動かしたものです。例題は架空の小さな店のコードで、`shop.price/tax` を 5 通り（別名・`:refer`・`let` 束縛・`with-redefs`・`comment` の中）で参照し、同名の `shop.report/tax` も置いてあります。`shop.payment` と `shop.events`（.cljc）には、protocol・defrecord・deftype・extend-protocol・defmulti/defmethod・`s/def` と名前空間つきキーワード・Java のクラスの例があります。
 
 | サブコマンド | 返すもの |
 |---|---|
@@ -168,7 +219,12 @@ clj-reach callers shop.price/tax
 | [at](#at) | `ファイル:行` を囲む関数と、近くで参照している var |
 | [def](#def) | 定義のフォームだけ（`ns` つき） |
 | [outline](#outline) | 名前空間の関数の一覧 |
+| [impls](#impls) | protocol を実装する型とメソッド。multimethod の defmethod と dispatch 値 |
+| [kw](#kw) | 名前空間つきキーワード（spec のキー・re-frame のイベントなど）の定義と使用箇所 |
+| [class](#class) | Java のクラスの使用箇所 |
 | warm | 結果は出さず、キャッシュだけ作り直す（裏で呼ぶ用） |
+
+どのサブコマンドも `--edn` を付けると、同じ結果を EDN のデータで出します（[--edn の形](#--edn-の形)）。
 
 共通の決まり:
 
@@ -317,13 +373,98 @@ shop.report  (src/shop/report.clj)  -- 同名の var の例。shop.price/tax と
   summary [amount]  [defn]  -- 合計と税額の説明の文字列を返す。文字列の中の tax も var の参照ではない。
 ```
 
+### impls
+
+protocol の名前なら、実装している型ごとに 1 行で、実装しているメソッド（足りないものは「実装なし」）を出します。.cljc で言語ごとに型が違うとき（`#?(:clj String :cljs string)`）は、言語ごとに分けます。
+
+```
+$ clj-reach impls shop.payment/Payable
+== shop.payment/Payable  protocol（メソッド fee・label）  実装 5 か所
+src/shop/events.cljc:7  String [extend-protocol]  fee・label  [clj のみ]
+src/shop/events.cljc:7  string [extend-protocol]  fee・label  [cljs のみ]
+src/shop/payment.clj:12  Card [defrecord]  fee・label  [clj のみ]
+src/shop/payment.clj:17  Cash [deftype]  fee・label  [clj のみ]
+src/shop/payment.clj:24  Bank [extend-protocol]  fee・label  [clj のみ]
+-- protocol の実装は defrecord・deftype・extend-type・extend-protocol・reify の中のメソッド（clj-kondo の解析）。関数の extend や、依存ライブラリの中の実装は含まない
+```
+
+protocol のメソッドの名前（`shop.payment/fee`）なら、そのメソッドを実装している場所を原文つきで出します。メソッドを呼んでいる側は callers で引けます（protocol のメソッドの呼び出しは、ふつうの var の参照として出ます）。
+
+defmulti の名前なら、defmethod と dispatch 値の一覧です。
+
+```
+$ clj-reach impls shop.payment/receipt
+== shop.payment/receipt  multimethod  defmethod 3 か所（呼び出し元は callers）
+src/shop/payment.clj:31  :card  [clj のみ]  | (defmethod receipt :card [{:keys [amount]}]
+src/shop/payment.clj:34  :cash  [clj のみ]  | (defmethod receipt :cash [m]
+src/shop/payment.clj:37  :default  [clj のみ]  | (defmethod receipt :default [_]
+```
+
+defmulti の callers にも defmethod の行が混ざります。その行は「値渡し」ではなく「defmethod :card」のように dispatch 値つきで出ます。
+
+### kw
+
+名前空間つきキーワード（`:shop.payment/amount`、`::amount`、`::payment/amount`）を、書き方によらず同じキーワードとして拾います。`s/def` や re-frame の `reg-event-db` のように clj-kondo が「登録」と分かるものは「定義」、`{:keys [...]}` の分解は「分解（:keys）」と書きます。`:shop.events/*` のように名前を `*` にすると、その名前空間のキーワードを全部出します。
+
+```
+$ clj-reach kw :shop.payment/amount
+== :shop.payment/amount  6 行（src 5・test 1）うち定義 1 行
+src/shop/events.cljc:12  shop.events/handlers  使用  | {::paid (fn [db amount] (assoc db :shop.payment/amount amount))
+src/shop/events.cljc:13  shop.events/handlers  使用  | ::refunded (fn [db _] (dissoc db :shop.payment/amount))})
+src/shop/payment.clj:35  shop.payment (トップレベル)  使用  [clj のみ]  | (str "cash " (::amount m)))
+src/shop/payment.clj:40  shop.payment (トップレベル)  定義（clojure.spec.alpha/def）  [clj のみ]  | (s/def ::amount pos?)
+src/shop/payment.clj:45  shop.payment/pay  使用  [clj のみ]  | {::amount (+ amount (fee payable amount))
+test/shop/payment_test.clj:7  shop.payment-test/pay-test  使用  [clj のみ]  | (is (= 103.0 (::payment/amount (payment/pay :card (payment/->Card "visa") 100))))
+-- 名前空間つきキーワード（:a/b と ::b。::alias/b も解決済み）の全部。定義は s/def・re-frame の reg-* など clj-kondo が登録と分かるもの。文字列から作るキーワード（keyword 関数）は含まない
+```
+
+名前空間の無いキーワード（`:amount`）は扱いません。どのファイルにも大量にあり（clj-kondo のリポジトリで約 2 万 6 千。名前空間つきは約 240）、解析の結果を重くするためです。Grep で探してください。
+
+### class
+
+Java のクラスの使用箇所です。完全な名前（`java.time.LocalDate`）でも、`.` の後ろの短い名前（`LocalDate`）でも引けます。
+
+```
+$ clj-reach class LocalDate
+== LocalDate  1 行
+src/shop/events.cljc:18  shop.events/paid-at  LocalDate/now  [clj のみ]  | #?(:clj (str (java.time.LocalDate/now))
+```
+
+### --edn の形
+
+`--edn`（または `--format edn`）を付けると、文章の代わりに EDN の地図を 1 つ出します。REPL やほかのプログラムから組み合わせるときに使います。既定の文章の出力は変わりません。
+
+```
+$ clj-reach path shop.checkout --to shop.price/tax --edn
+{:command "path", :paths ["src" "test"], :results [{:from "shop.checkout", :to "shop.price/tax", :direction :affected, :edges 2, :paths [["shop.checkout/checkout" "shop.cart/total" "shop.price/tax"]]}]}
+```
+
+- 外側は `{:command <サブコマンド> :paths <解析した対象> :results [...]}`。見つからない名前があれば `:not-found [{:query :suggestions}]`（終了コード 1）、解析できないファイルがあれば `:failed`、引数の誤りなら `{:command :error}` だけ
+- var の名前・名前空間は文字列（`"shop.price/tax"`）です。`edn/read-string` でそのまま読めます
+
+| サブコマンド | `:results` の 1 件 |
+|---|---|
+| callers | `{:query :vars [var...] :refs [{:file :row :from :from-var :to [var...] :arities [引数の数。値渡しは nil] :dispatch [defmethod の dispatch 値] :marks [印] :text}]}` |
+| callers --depth | `{:start [var...] :depth :levels [[{:var :via [var...] :loc}]...] :excluded {:comment :top-level}}` |
+| callees | `{:var :file :row :end-row :calls [{:var :count :first-row}]}` |
+| callees --depth | `{:start :depth :levels [[{:var :kind :from [var...]}]...]}`（`:kind` が nil はプロジェクトの外） |
+| uses | `{:var :kind :private :file :self :group :external :external-nss :test :test-locs}` |
+| path | `{:from :to :direction :affected/:reverse/:none/:not-found :edges :paths [[呼び出す順の var...]]}` |
+| at | `{:loc :file :row :enclosing [{:var :kind :row :end-row}] :near [{:row :var}]}` |
+| def | `{:var :kind :file :row :end-row :source :ns-form}` |
+| outline | `{:ns :file :doc :defs [{:name :arglists :kind :private :row :doc}]}` |
+| impls | protocol は `{:var :what :protocol :methods :impls [{:file :row :type :kind :langs :methods :missing}]}`、メソッドは `{:what :protocol-method :protocol :impls [...]}`、defmulti は `{:what :multimethod :methods [{:file :row :dispatch :marks :text}]}` |
+| kw | `{:keyword :refs [{:file :row :keywords :from :reg :destructuring :marks :text}]}` |
+| class | `{:class :refs [{:file :row :classes :from :uses :marks :text}]}` |
+| warm | `{:command "warm" :lines [文章の行] :exit 終了コード}` |
+
 ### warm
 
 結果は出さず、変わったファイルだけを解析し直してキャッシュを作ります。動いている間にほかのファイルが変わっても拾えるよう、変わったものが無くなるまで最大 3 回くり返します。編集後のフックや nREPL の見張りから裏で呼ぶ用です。解析できないファイルがあると「warm: 失敗」と出し、終了コード 1 で終わります。
 
 ```
 $ clj-reach warm
-warm: 解析し直したファイル 6 件
+warm: 解析し直したファイル 9 件
 warm: 解析し直したファイル 0 件
 ```
 
@@ -405,7 +546,8 @@ Haiku 5.5 が clj-reach で調べて JSON で報告し、それを受けて Sonn
 
 ## 限界
 
-- **見えるのは静的な参照だけです。** `apply`・`resolve` を使った動的な呼び出し、キーワード経由の参照、`defmulti` のメソッドの振り分け、atom を通した値の受け渡しは含みません。path の「鎖は見つからない」は、影響が無いという意味ではありません
+- **見えるのは静的な参照だけです。** `apply`・`resolve` を使った動的な呼び出し、atom を通した値の受け渡しは含みません。callers・path はキーワード経由の参照と `defmulti` の振り分けをたどりません（名前空間つきキーワードは kw、defmethod の一覧は impls で別に引けます）。path の「鎖は見つからない」は、影響が無いという意味ではありません
+- 名前空間の無いキーワード（`:amount`）は kw でも扱いません。関数の `extend` で足した protocol の実装と、依存ライブラリの中の実装は impls に出ません
 - `let` で束縛した別名の先は追いません（束縛した行は出し、別名を呼ぶ行は出しません）
 - 参照の解決は clj-kondo に頼っています。clj-kondo が解決できないマクロ（設定の無い独自マクロなど）の中の参照は、欠けることがあります。プロジェクトの `.clj-kondo/config.edn` はそのまま効きます
 - `:refer :all` や `use` で取り込んだ名前は、取り込み元の定義が変わったときにキャッシュが古くなることがあります
@@ -419,7 +561,7 @@ Haiku 5.5 が clj-reach で調べて JSON で報告し、それを受けて Sonn
 bb test
 ```
 
-例題のプロジェクト（`test-resources/example`）に clj-reach を別のプロセスとしてかけ、各サブコマンドの出力を確かめます（16 件・74 項目。作者の Windows で約 10 秒）。別名・`:refer`・同名の var・`let` 束縛・`with-redefs`・`comment` の中・`.cljc` の `#?(:cljs ...)` を取り違えないこと、ファイルの書き換えがキャッシュに反映されること、構文の誤りを黙って無視しないことを含みます。冒頭の出力例は、この試験で一字一句を突き合わせています。
+例題のプロジェクト（`test-resources/example`）に clj-reach を別のプロセスとしてかけ、各サブコマンドの出力を確かめます（25 件・153 項目。作者の Windows で約 20 秒）。別名・`:refer`・同名の var・`let` 束縛・`with-redefs`・`comment` の中・`.cljc` の `#?(:cljs ...)` を取り違えないこと、protocol・defrecord・deftype・extend-protocol・defmulti・名前空間つきキーワード・Java のクラスを引けること、全サブコマンドの `--edn` が読み直せる EDN を出すこと、ファイルの書き換えがキャッシュに反映されること、構文の誤りを黙って無視しないことを含みます。冒頭の出力例は、この試験で一字一句を突き合わせています。
 
 試験は OS の一時フォルダに例題の写しとキャッシュを作ります（後片付けは OS の一時フォルダの掃除に任せています）。
 
@@ -428,7 +570,8 @@ bb test
 ```
 LICENSE                   ライセンスの全文（EPL-2.0 と Exhibit A）
 bb.edn                    bbin の入口（:bbin/bin）と bb test
-deps.edn                  bbin が読む設定（依存なし）
+deps.edn                  bbin・tools.deps が読む設定（依存なし）
+.github/workflows/test.yml  Mac・Linux・Windows で bb test（公開後に動く）
 bin/clj-reach.cmd         bbin を使わないときの呼び出し口（Windows）
 bin/clj-reach             同（Mac・Linux・Git Bash）
 src/clj_reach/
@@ -441,6 +584,11 @@ src/clj_reach/
   cmd/callers.clj         callers
   cmd/path.clj            path
   cmd/inspect.clj         def・outline・at・uses・callees
+  cmd/extra.clj           impls・kw・class
+  cmd/data.clj            --edn で出すデータ（callers などの既存のサブコマンドの分）
+  ext.clj                 protocol の実装・キーワード・Java のクラスをキャッシュの形に整える
+  edn.clj                 --edn の出力
+  api.clj                 REPL から関数で呼ぶ入口（query）
 lein/clj_reach_watch.clj  nREPL の起動時に温める見張り
 docs/agent-guide.md       AI エージェントに渡す案内文の例
 test/                     試験

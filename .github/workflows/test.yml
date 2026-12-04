@@ -1,0 +1,36 @@
+# clj-reach の試験（bb test）を Mac・Linux・Windows で走らせる。
+# 作者の手元で確かめたのは Windows だけ。このワークフローは GitHub に公開したあとに初めて動く。
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # babashka と clj-kondo を入れる。版は作者が確かめた版にそろえる
+      # （clj-kondo の版が変わると解析の結果が変わり、試験の出力が合わなくなることがある）
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          bb: 1.12.216
+          clj-kondo: 2026.10.26
+
+      - name: 版を表示する
+        run: |
+          bb --version
+          clj-kondo --version
+
+      - name: 試験
+        run: bb test
+
+      - name: lint（警告 0）
+        run: clj-kondo --lint src test

@@ -38,6 +38,14 @@
   [d]
   (some-> (:defined-by d) str (str/split #"/") last))
 
+(defn dispatch-str
+  "defmethod の参照 u の dispatch 値の原文。clj-kondo は 'a/b を (quote a/b) と書くので、元の ' の形に戻す。"
+  [u]
+  (when-let [s (:dispatch-val-str u)]
+    (if-let [[_ quoted] (re-matches #"(?s)\(quote (.+)\)" s)]
+      (str "'" quoted)
+      s)))
+
 (defn loc-str
   "参照 u の位置を ファイル:行 の文字列にする。"
   [u]

@@ -9,7 +9,7 @@
   "callers の各行に添える原文の最大文字数。"
   100)
 
-(defn- line-text
+(defn line-text
   "ファイルの row 行目（1 始まり）を前後の空白を除いて返す。長ければ切り詰める。"
   [filename row]
   (let [s (str/trim (get (source/source-lines filename) (dec row) ""))]
@@ -17,16 +17,19 @@
 
 (defn- arity-str
   "同じ行の参照の一覧から「2 個で呼ぶ」「値渡し」のような説明を作る。
-   kondo の :arity は呼び出しのときだけ付く（-> の中ではスレッドされた値も数える）。"
+   kondo の :arity は呼び出しのときだけ付く（-> の中ではスレッドされた値も数える）。
+   defmethod の行は、値渡しではなく「defmethod <dispatch 値>」と書く。"
   [us]
   (->> us
-       (map #(if (:arity %) (str (:arity %) " 個で呼ぶ") "値渡し"))
+       (map #(cond (:defmethod %) (str "defmethod " (source/dispatch-text %))
+                   (:arity %) (str (:arity %) " 個で呼ぶ")
+                   :else "値渡し"))
        frequencies
        (sort-by key)
        (map (fn [[s n]] (if (> n 1) (str s "（この行に " n " 式）") s)))
        (str/join "・")))
 
-(defn- from-label
+(defn from-label
   "参照を囲むもの。関数の中なら ns/name、(comment ...) の中・トップレベルならそう書く。"
   [spans u]
   (cond
@@ -62,7 +65,7 @@
       (when (seq cljs)
         (println (str "  cljs（ブラウザ・cljs のテスト）で実行されない " (count cljs) " 行: " (str/join ", " (map item cljs))))))))
 
-(defn- caller-rows
+(defn caller-rows
   "参照を行ごとにまとめ、表示用の {:loc :fname :row :us :marks} にする。"
   [usages spans keys*]
   (->> usages

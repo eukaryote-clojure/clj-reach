@@ -9,7 +9,7 @@
   "path で出す経路の上限（膨れる組で止まらないため）。"
   50)
 
-(defn- src-graph
+(defn src-graph
   "src の中の参照のグラフ {[ns name] #{[ns name]...}}。辺 A→B は「A の本体に B の var 参照がある」。
    test・(comment ...) の中・トップレベル・自己参照は除く。"
   [{:keys [usages spans]}]
@@ -48,7 +48,7 @@
       (go start [start] #{start}))
     @out))
 
-(defn- spec-nodes
+(defn spec-nodes
   "path の指定（ns/name か名前空間）を節の集合にする。"
   [defs s]
   (let [ds (if (str/includes? s "/")
@@ -63,7 +63,7 @@
 
 (defn- chain-str [p] (str/join " → " (map #(apply u/fq %) p)))
 
-(defn- find-chains
+(defn find-chains
   "from の節の集合から to の節の集合への鎖を探す。届かなければ nil、届けば {:best 最短の辺の数 :paths 経路}。"
   [g from to all?]
   (let [dist (dist-to g to)
