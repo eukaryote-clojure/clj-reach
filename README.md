@@ -112,7 +112,7 @@ bbin install io.github.eukaryote-clojure/clj-reach --git/tag vX.Y.Z   # X.Y.Z �
 ```
 
 - git から入れるときは、bbin が依存の解決（deps.clj）に Java を使う見込みです【推定】
-- 公開前のため**まだ確かめていません**。手元のフォルダからの `bbin install .` は、cmd・PowerShell・Git Bash で確かめています
+- 公開後（2026-12-04）に、作者の Windows 11 で `bbin install io.github.eukaryote-clojure/clj-reach` と `.git` の URL の 2 通りで入り、動くことを確かめました。Mac・Linux での git からの導入は未確認です
 
 ### deps.edn・bb.edn の git 依存として使う（REPL から関数で呼ぶ）
 
