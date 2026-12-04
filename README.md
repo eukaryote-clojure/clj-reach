@@ -142,7 +142,7 @@ JVM の Clojure（`deps.edn`）では、bb に入っている 3 つのライブ�
                        rewrite-clj/rewrite-clj {:mvn/version "1.1.48"}}}}}
 ```
 
-`clojure -M:reach -m clj-reach.main callers my.app/f` でコマンドとしても動きます（JVM の起動のぶん、1 回に数秒かかります）。JVM での動作は、Leiningen で同じ依存を並べて確かめました（下の「試験」）。
+`clojure -M:reach -m clj-reach.main callers my.app/f` でコマンドとしても動きます（JVM の起動のぶん、1 回に数秒かかります）。JVM での動作は、Leiningen で同じ依存を並べて確かめました（下の「試験」。Clojure CLI そのものでは試していません）。
 
 どちらの使い方でも、別のプロセスから呼ぶなら依存は要りません。`clj-reach ... --edn` の出力を `clojure.edn/read-string` で読めば同じ地図になります。
 
@@ -564,6 +564,13 @@ bb test
 例題のプロジェクト（`test-resources/example`）に clj-reach を別のプロセスとしてかけ、各サブコマンドの出力を確かめます（25 件・153 項目。作者の Windows で約 20 秒）。別名・`:refer`・同名の var・`let` 束縛・`with-redefs`・`comment` の中・`.cljc` の `#?(:cljs ...)` を取り違えないこと、protocol・defrecord・deftype・extend-protocol・defmulti・名前空間つきキーワード・Java のクラスを引けること、全サブコマンドの `--edn` が読み直せる EDN を出すこと、ファイルの書き換えがキャッシュに反映されること、構文の誤りを黙って無視しないことを含みます。冒頭の出力例は、この試験で一字一句を突き合わせています。
 
 試験は OS の一時フォルダに例題の写しとキャッシュを作ります（後片付けは OS の一時フォルダの掃除に任せています）。
+
+`.github/workflows/test.yml` は、同じ `bb test` と clj-kondo の lint を Mac・Linux・Windows で走らせます。GitHub に公開したあとに動くもので、作者の手元で回したのは Windows だけです。
+
+ほかに、次の 2 つを手で確かめました（2026-12-04、作者の Windows 11）。
+
+- `bbin install .` を cmd・PowerShell・Git Bash のそれぞれから実行し（入れ先は環境変数 `BABASHKA_BBIN_BIN_DIR` で一時フォルダに）、3 つのシェルから `clj-reach` を呼べること
+- JVM の Clojure（1.12.0）で、上の deps.edn と同じ版の依存（babashka/process 0.5.22・cheshire 5.13.0・rewrite-clj 1.1.48）を Leiningen で並べ、`java -cp <classpath> clojure.main -m clj-reach.main callers shop.price/tax` が bb と同じ出力を出すこと、`clj-reach.api/query` が地図を返すこと（1 回約 10 秒）
 
 ## ファイル構成
 
