@@ -5,6 +5,7 @@
             [clj-reach.commands-test]
             [clj-reach.edn-test]
             [clj-reach.extra-test]
+            [clj-reach.route-test]
             [clojure.test :as t]))
 
 (defn run-all
@@ -13,6 +14,7 @@
   (let [{:keys [fail error]} (t/run-tests 'clj-reach.callers-test
                                           'clj-reach.commands-test
                                           'clj-reach.extra-test
+                                          'clj-reach.route-test
                                           'clj-reach.edn-test
                                           'clj-reach.cache-test)]
     (System/exit (if (zero? (+ fail error)) 0 1))))

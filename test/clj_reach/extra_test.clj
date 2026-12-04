@@ -56,8 +56,13 @@
   (testing "コロンなしでも、:ns/* で名前空間の全部も"
     (is (str/starts-with? (:out (h/run-example "kw" "shop.events/paid")) "== :shop.events/paid  2 行（src 1・test 1）"))
     (is (str/includes? (:out (h/run-example "kw" ":shop.events/*")) "使用  :shop.events/refunded")))
-  (testing "名前空間の無いキーワードは扱わないと書く"
-    (is (str/includes? (:out (h/run-example "kw" ":amount")) "名前空間の無いキーワードは扱わない"))))
+  (testing "名前空間の無い名前は、同じ名前の名前空間つきキーワードが 1 つならそれとして引く"
+    (is (str/includes? (:out (h/run-example "kw" ":amount")) "（:amount を名前空間つきの :shop.payment/amount として引いた）")))
+  (testing "候補が複数なら並べる"
+    (is (str/includes? (:out (h/run-example "kw" ":paid"))
+                       "名前空間つきの候補が 2 個ある（どれかを :名前空間/名前 で指定する）: :shop.audit/paid（1 か所）, :shop.events/paid（2 か所）")))
+  (testing "候補も無ければ扱わないと書く"
+    (is (str/includes? (:out (h/run-example "kw" ":nothing")) "名前空間の無いキーワードは扱わない"))))
 
 (deftest class-test
   (let [{:keys [out exit]} (h/run-example "class" "LocalDate" "java.lang.String")]

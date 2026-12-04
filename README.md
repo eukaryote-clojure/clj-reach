@@ -167,7 +167,7 @@ JVM の Clojure（`deps.edn`）では、bb に入っている 3 つのライブ�
 ```
 git clone https://github.com/eukaryote-clojure/clj-reach clj-reach
 cd clj-reach
-bb test                     # 試験（25 件）。最後に「0 failures, 0 errors.」と出れば通過
+bb test                     # 試験（30 件）。最後に「0 failures, 0 errors.」と出れば通過
 cd test-resources/example
 ../../bin/clj-reach callers shop.price/tax   # 上の出力例と同じ 6 行が出るか
 ```
@@ -212,14 +212,14 @@ clj-reach callers shop.price/tax
 
 | サブコマンド | 返すもの |
 |---|---|
-| [callers](#callers) | ある var の参照箇所の全部。`--depth` で呼び出し元の呼び出し元まで段ごとに |
+| [callers](#callers) | ある var の参照箇所の全部。`--depth` で呼び出し元の呼び出し元まで段ごとに。名前の種類（protocol・defmulti・キーワード・Java のクラス）を判定して、実装・defmethod・使用箇所も出す |
 | [callees](#callees) | 逆向き。ある関数が参照している先。`--depth` あり |
 | [path](#path) | 変更する var から調べたい名前空間・関数までの参照の鎖と、影響を受けるかどうか |
 | [uses](#uses) | 名前空間の定義ごとの参照数。公開の境界や未使用の定義を見るとき |
 | [at](#at) | `ファイル:行` を囲む関数と、近くで参照している var |
 | [def](#def) | 定義のフォームだけ（`ns` つき） |
 | [outline](#outline) | 名前空間の関数の一覧 |
-| [impls](#impls) | protocol を実装する型とメソッド。multimethod の defmethod と dispatch 値 |
+| [impls](#impls) | protocol を実装する型とメソッド。multimethod の defmethod と dispatch 値（callers に渡しても同じ節が出る） |
 | [kw](#kw) | 名前空間つきキーワード（spec のキー・re-frame のイベントなど）の定義と使用箇所 |
 | [class](#class) | Java のクラスの使用箇所 |
 | warm | 結果は出さず、キャッシュだけ作り直す（裏で呼ぶ用） |
@@ -230,10 +230,23 @@ clj-reach callers shop.price/tax
 
 - 名前は `ns/name` でも `name` だけでもよく、何個でも 1 回に並べられます。`name` だけなら同名の var を全部対象にします
 - `?` `!` `->` を含む名前は引用符で囲みます（`clj-reach callers "my.app/str->int"`）。囲まないとシェルが `>` をリダイレクトと読み、作業フォルダにファイルができます。名前が `-` で終わって見つからないときは、その注意を出します
-- 見つからないときは部分一致の候補（最大 5 件）を出し、終了コード 1 で終わります
+- 見つからないときは部分一致の候補（最大 5 件）を出し、終了コード 1 で終わります。callers・def では、別の種類（キーワード・Java のクラス・var）として見つかる候補も出します
 - 構文の誤りで解析できないファイルがあると、「注意: 解析できないファイル」と出します。そのファイルの定義と参照は結果に入っていません
 
 ### callers
+
+**名前の種類は知らなくてかまいません。** callers（と def）は、渡された名前を clj-kondo の解析で判定して振り分けます。
+
+| 名前 | 出るもの |
+|---|---|
+| 普通の関数・var | 下の参照の一覧だけ（振り分けを足す前と 1 文字も変わらない） |
+| protocol・protocol のメソッド | 参照の一覧の後ろに、実装する型とメソッドの節（[impls](#impls) と同じ） |
+| defmulti | 参照の一覧の後ろに、defmethod と dispatch 値の節 |
+| `:` で始まる名前 | キーワードとして（[kw](#kw) と同じ）。`:amount`・`::amount` のように名前空間を省くと、同じ名前の名前空間つきキーワードが 1 つならそれを、複数なら候補を並べる |
+| var でないクラス名（`LocalDate`・`java.io.File`） | Java のクラスの使用箇所（[class](#class) と同じ） |
+| どれでも見つからない | 「別の種類の候補」として、同じ名前のキーワード・Java のクラス・var を出す |
+
+種類の違う名前を 1 回に並べてもかまいません（`clj-reach callers shop.price/tax :shop.events/paid LocalDate`）。
 
 ```
 $ clj-reach callers shop.price/tax
@@ -444,7 +457,7 @@ $ clj-reach path shop.checkout --to shop.price/tax --edn
 
 | サブコマンド | `:results` の 1 件 |
 |---|---|
-| callers | `{:query :vars [var...] :refs [{:file :row :from :from-var :to [var...] :arities [引数の数。値渡しは nil] :dispatch [defmethod の dispatch 値] :marks [印] :text}]}` |
+| callers | `{:query :vars [var...] :refs [{:file :row :from :from-var :to [var...] :arities [引数の数。値渡しは nil] :dispatch [defmethod の dispatch 値] :marks [印] :text}]}`。protocol・defmulti は `:impls [impls の 1 件...]` が付く。キーワードは kw の 1 件に `:kind :keyword`、Java のクラスは class の 1 件に `:kind :class`。見つからない名前の `:not-found` には、別の種類の候補 `:other-kinds {:keywords :classes :vars}` が付く |
 | callers --depth | `{:start [var...] :depth :levels [[{:var :via [var...] :loc}]...] :excluded {:comment :top-level}}` |
 | callees | `{:var :file :row :end-row :calls [{:var :count :first-row}]}` |
 | callees --depth | `{:start :depth :levels [[{:var :kind :from [var...]}]...]}`（`:kind` が nil はプロジェクトの外） |
@@ -569,7 +582,7 @@ Haiku 5.5 が clj-reach で調べて JSON で報告し、それを受けて Sonn
 bb test
 ```
 
-例題のプロジェクト（`test-resources/example`）に clj-reach を別のプロセスとしてかけ、各サブコマンドの出力を確かめます（25 件・153 項目。作者の Windows で約 20 秒）。別名・`:refer`・同名の var・`let` 束縛・`with-redefs`・`comment` の中・`.cljc` の `#?(:cljs ...)` を取り違えないこと、protocol・defrecord・deftype・extend-protocol・defmulti・名前空間つきキーワード・Java のクラスを引けること、全サブコマンドの `--edn` が読み直せる EDN を出すこと、ファイルの書き換えがキャッシュに反映されること、構文の誤りを黙って無視しないことを含みます。冒頭の出力例は、この試験で一字一句を突き合わせています。
+例題のプロジェクト（`test-resources/example`）に clj-reach を別のプロセスとしてかけ、各サブコマンドの出力を確かめます（30 件・185 項目。作者の Windows で約 25 秒）。別名・`:refer`・同名の var・`let` 束縛・`with-redefs`・`comment` の中・`.cljc` の `#?(:cljs ...)` を取り違えないこと、protocol・defrecord・deftype・extend-protocol・defmulti・名前空間つきキーワード・Java のクラスを引けること、callers・def が名前の種類を判定して振り分けること、全サブコマンドの `--edn` が読み直せる EDN を出すこと、ファイルの書き換えがキャッシュに反映されること、構文の誤りを黙って無視しないことを含みます。冒頭の出力例は、この試験で一字一句を突き合わせています。
 
 試験は OS の一時フォルダに例題の写しとキャッシュを作ります（後片付けは OS の一時フォルダの掃除に任せています）。
 

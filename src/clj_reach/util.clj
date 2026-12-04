@@ -38,6 +38,21 @@
   [d]
   (some-> (:defined-by d) str (str/split #"/") last))
 
+(defn special-def?
+  "定義 d が protocol・protocol のメソッド・defmulti のどれかか（callers・def が実装や defmethod の節を足す対象）。"
+  [d]
+  (boolean (or (#{"defprotocol" "defmulti"} (kind-str d)) (:protocol-name d))))
+
+(defn keyword-name?
+  "利用者の名前が `:` で始まる（キーワードとして引く）か。"
+  [s]
+  (str/starts-with? (str s) ":"))
+
+(defn class-name?
+  "利用者の名前が Java のクラスの名前らしいか（`/` を含まず、最後の `.` の後ろが大文字で始まる。例 java.io.File・LocalDate）。"
+  [s]
+  (boolean (re-matches #"(?:[A-Za-z_][\w$]*\.)*[A-Z][\w$]*" (str s))))
+
 (defn dispatch-str
   "defmethod の参照 u の dispatch 値の原文。clj-kondo は 'a/b を (quote a/b) と書くので、元の ' の形に戻す。"
   [u]

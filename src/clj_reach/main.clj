@@ -9,6 +9,7 @@
             [clj-reach.cmd.inspect :as inspect]
             [clj-reach.cmd.path :as path]
             [clj-reach.names :as names]
+            [clj-reach.util :as u]
             [clojure.java.io :as io]
             [clojure.string :as str]))
 
@@ -73,7 +74,7 @@
   [cmd target paths]
   (when-not (str/blank? target)
     (case cmd
-      "def" (when-let [n (first (names/split-name target))] (not-empty (analysis/files-for-ns paths n)))
+      "def" (when-let [n (and (not (u/keyword-name? target)) (first (names/split-name target)))] (not-empty (analysis/files-for-ns paths n)))
       "outline" (if (.isFile (io/file target)) [target] (not-empty (analysis/files-for-ns paths target)))
       nil)))
 
@@ -111,6 +112,11 @@
                 cands)]
     (println (str "見つかりません: " (or target "(対象の名前空間)") "（解析対象: " (str/join ", " paths) "）"))
     (names/print-suggestions cands)
+    ;; callers・def では、別の種類（キーワード・Java のクラス・var）として見つかる候補も出す（無ければ何も出さない）
+    (when (and (#{"callers" "def"} cmd) (seq target))
+      (when-let [hints (seq ((lazy "cmd.route" "other-kind-hints") paths false target))]
+        (println "別の種類の候補（callers にそのまま渡せる）:")
+        (run! println hints)))
     (println "次の手: 名前の綴りを確かめる / ns/name の形で指定する / `clj-reach outline` で名前を探す / --path で対象を広げる")
     (print-redirect-warning cmd target)))
 
@@ -165,22 +171,48 @@
 
 ;; ---- 本体
 
+(defn- route-one
+  "callers・def の名前 1 つを、種類で振り分けて出す。show は var として出す関数（見つからなければ nil）。
+   普通の var はいつもどおり show だけ（出力も速さも変えない）。protocol・protocol のメソッド・defmulti は後ろに
+   実装・defmethod の節を足す。`:` で始まる名前はキーワード、var でないクラス名らしい名前は Java のクラスとして引く。
+   {:target :found 見つかったか :var-result show の結果 :footers 足した節の種類} を返す。"
+  [a target paths all? show]
+  (let [route (fn [f & args] (apply (lazy "cmd.route" f) paths all? args))]
+    (if (u/keyword-name? target)
+      (let [found (route "keyword-section" target)]
+        {:target target :found (boolean found) :footers (when found #{:kw})})
+      (if-let [r (show a target)]
+        {:target target :found true :var-result r
+         :footers (when (and (some u/special-def? (names/find-defs (:defs a) target)) (route "impls-section" target))
+                    #{:impls})}
+        {:target target :found (boolean (and (u/class-name? target) (route "class-section" target)))}))))
+
+(defn- print-extra-footers
+  "振り分けで足した節（実装・defmethod、キーワード）の締めの説明を、種類ごとに 1 回ずつ出す。"
+  [res]
+  (let [kinds (reduce into #{} (keep :footers res))]
+    (when (:impls kinds) (println @(lazy "cmd.extra" "impls-footer")))
+    (when (:kw kinds) (println @(lazy "cmd.extra" "kw-footer")))))
+
 (defn- run-command
   "解析の結果 a でサブコマンドを動かし、見つからなかった名前の一覧を返す。"
-  [a cmd targets {:keys [all? depth to]}]
+  [a cmd targets paths {:keys [all? depth to]}]
   (case cmd
     ;; --depth のときは名前をまとめて 1 本の木にする
     "callers" (if depth
                 (when-not (callers/cmd-callers-tree a targets depth) targets)
-                (let [res (mapv (fn [t] [t (callers/cmd-callers a t)]) targets)
-                      bad (map first (remove second res))]
-                  (when (< (count bad) (count targets))
-                    (println (callers/callers-footer (reduce into #{} (keep second res)))))
-                  bad))
+                (let [res (mapv (fn [t] (route-one a t paths all? callers/cmd-callers)) targets)
+                      var-res (keep :var-result res)]
+                  (when (seq var-res)
+                    (println (callers/callers-footer (reduce into #{} var-res))))
+                  (print-extra-footers res)
+                  (map :target (remove :found res))))
     "callees" (if depth
                 (when-not (inspect/cmd-callees-tree a targets depth all?) targets)
                 (doall (remove #(inspect/cmd-callees a % all?) targets)))
-    "def" (doall (remove #(inspect/cmd-def a %) targets))
+    "def" (let [res (mapv (fn [t] (route-one a t paths all? inspect/cmd-def)) targets)]
+            (print-extra-footers res)
+            (map :target (remove :found res)))
     "uses" (when-not (inspect/cmd-uses a targets) targets)
     "path" (when-not (path/cmd-path a targets to all?) [to])
     "at" (when-not (inspect/cmd-at a targets) targets)
@@ -206,7 +238,7 @@
       ((lazy "edn" "print-result") a cmd targets paths opts)
       (do (doseq [x (:failed a)]
             (println (str "注意: 解析できないファイル " x "。そのファイルの中の定義と参照は以下に出ていない")))
-          (let [bad (run-command a cmd targets opts)]
+          (let [bad (run-command a cmd targets paths opts)]
             (doseq [t bad] (print-not-found cmd t paths a))
             (if (seq bad) 1 0))))
     (fail opts cmd "clj-kondo の解析に失敗しました。clj-kondo が PATH にあるか、--path の指定が正しいか確認してください。")))

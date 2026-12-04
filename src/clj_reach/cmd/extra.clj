@@ -26,9 +26,20 @@
 
 ;; ---- impls
 
-(defn- protocol? [d] (and (= "defprotocol" (u/kind-str d)) (nil? (:protocol-name d))))
-(defn- protocol-method? [d] (some? (:protocol-name d)))
-(defn- multi? [d] (= "defmulti" (u/kind-str d)))
+(defn protocol?
+  "定義 d が defprotocol の protocol そのものか（メソッドではない）。"
+  [d]
+  (and (= "defprotocol" (u/kind-str d)) (nil? (:protocol-name d))))
+
+(defn protocol-method?
+  "定義 d が protocol のメソッドか。"
+  [d]
+  (some? (:protocol-name d)))
+
+(defn multi?
+  "定義 d が defmulti か。"
+  [d]
+  (= "defmulti" (u/kind-str d)))
 
 (defn- impl-row
   "protocol の実装 1 つを、表示とデータの両方で使う形にする。"
@@ -89,7 +100,7 @@
                   :else {:var (u/fq (:ns d) (:name d)) :what :other :kind (u/kind-str d)}))
           hits)))
 
-(defn- print-impls-1
+(defn print-impls-1
   "impls の結果 1 つを文章で出す。"
   [{:keys [var what methods impls protocol kind] :as r}]
   (case what
@@ -133,11 +144,22 @@
 
 (defn kw-data
   "名前空間つきキーワード target の定義と使用の一覧。名前が * なら、その名前空間のキーワードを全部。
-   名前空間が無ければ {:error ...}、1 つも無ければ nil。"
+   名前空間が無い名前（:amount・::amount）は、同じ名前の名前空間つきキーワードが 1 つならそれを引き（:resolved-from に元の名前）、
+   0 か 2 つ以上なら {:error :unqualified :candidates [...]}。1 つも無ければ nil。"
   [{:keys [keywords spans]} target]
-  (let [[n nm] (parse-keyword target)]
-    (if (nil? n)
-      {:keyword (str ":" nm) :error :unqualified}
+  (let [[n nm] (parse-keyword target)
+        ;; 名前空間の無い名前（:amount・::amount）は、同じ名前の名前空間つきキーワードを候補にする
+        cands (when (nil? n)
+                (->> keywords (filter #(= nm (str (:name %))))
+                     (map #(str ":" (:ns %) "/" (:name %))) frequencies (sort-by key)))]
+    (cond
+      (= 1 (count cands))
+      (assoc (kw-data {:keywords keywords :spans spans} (key (first cands))) :resolved-from (str ":" nm))
+
+      (nil? n)
+      {:keyword (str ":" nm) :error :unqualified :candidates (mapv (fn [[k c]] {:keyword k :lines c}) cands)}
+
+      :else
       (let [hits (->> keywords
                       (filter #(and (= n (str (:ns %))) (or (= "*" nm) (= nm (str (:name %))))))
                       (sort-by (juxt :filename :row :col)))]
@@ -166,14 +188,22 @@
 (defn cmd-kw
   "kw を文章で出す。見つからなければ nil。"
   [a target]
-  (when-let [{:keys [keyword refs error]} (kw-data a target)]
-    (if (= :unqualified error)
+  (when-let [{:keys [keyword refs error candidates resolved-from]} (kw-data a target)]
+    (cond
+      (seq candidates)
+      (println (str "== " keyword "  名前空間つきの候補が " (count candidates) " 個ある（どれかを :名前空間/名前 で指定する）: "
+                    (str/join ", " (map #(str (:keyword %) "（" (:lines %) " か所）") candidates))))
+
+      (= :unqualified error)
       (println (str "== " keyword "  名前空間の無いキーワードは扱わない（数が多いので解析に入れていない）。Grep で探す。"
                     "::名前 なら :名前空間/名前 の形で指定する"))
+
+      :else
       (let [defs (count (filter :reg refs))
             per-dir (->> refs (map (comp u/top-dir :file)) frequencies (sort-by key)
                          (map (fn [[d c]] (str d " " c))) (str/join "・"))]
-        (println (str "== " keyword "  " (count refs) " 行（" per-dir "）うち定義 " defs " 行"))
+        (println (str "== " keyword "  " (count refs) " 行（" per-dir "）うち定義 " defs " 行"
+                      (when resolved-from (str "（" resolved-from " を名前空間つきの " keyword " として引いた）"))))
         (doseq [r refs]
           (println (str (:file r) ":" (:row r) "  " (:from r) "  " (kw-kind r)
                         (when (or (> (count (:keywords r)) 1) (str/ends-with? keyword "/*"))
